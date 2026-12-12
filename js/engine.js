@@ -1,0 +1,403 @@
+/* =========================================================
+   게임 규칙 엔진 (화면/네트워크와 무관한 순수 로직)
+   - 방장(호스트) 컴퓨터에서만 실제 상태를 갖고 계산합니다.
+   - 다른 사람들은 view()로 가려진 상태만 받습니다.
+   ========================================================= */
+(function (global) {
+  'use strict';
+  const CARDS = global.CARDS;
+
+  const RULES = {
+    startHp: 30,
+    maxHp: 50,
+    startMp: 5,
+    maxMp: 20,
+    startHand: 6,
+    maxHand: 10,
+    suddenDeathRound: 12, // 이 라운드부터 매 차례 체력이 깎임(게임이 끝없이 늘어지는 것 방지)
+  };
+
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = (Math.random() * (i + 1)) | 0;
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function buildDeck() {
+    let n = 0;
+    const deck = [];
+    for (const id in CARDS) {
+      for (let i = 0; i < CARDS[id].count; i++) deck.push({ uid: 'c' + n++, id });
+    }
+    return shuffle(deck);
+  }
+
+  const P = (s, id) => s.players.find((p) => p.id === id);
+
+  function log(s, msg) {
+    s.logCount = (s.logCount || 0) + 1; // 지금까지 쌓인 기록 수(효과음이 새 기록만 고르는 데 사용)
+    s.log.push(msg);
+    if (s.log.length > 80) s.log.shift();
+  }
+
+  function draw(s, p, n) {
+    for (let i = 0; i < n; i++) {
+      if (p.hand.length >= RULES.maxHand) return;
+      if (!s.deck.length) {
+        s.deck = shuffle(s.discard);
+        s.discard = [];
+      }
+      if (!s.deck.length) return;
+      p.hand.push(s.deck.pop());
+    }
+  }
+
+  function removeCard(s, p, uid) {
+    const i = p.hand.findIndex((c) => c.uid === uid);
+    if (i < 0) return null;
+    const [c] = p.hand.splice(i, 1);
+    s.discard.push(c);
+    return c;
+  }
+
+  function needsTarget(def) {
+    return def.type === 'weapon' ||
+      (def.type === 'magic' && ['attack', 'drain', 'steal', 'discard'].includes(def.effect));
+  }
+  function isAttack(def) {
+    return def.type === 'weapon' || (def.type === 'magic' && ['attack', 'drain', 'all'].includes(def.effect));
+  }
+  // 방어에 쓸 수 있는 카드인가 (방어 카드 + 방어력이 있는 친구 카드)
+  function isDefense(def) {
+    return def.type === 'armor' || (def.def || 0) > 0;
+  }
+  // 이 공격을 이 카드로 막을 수 있나? 막을 수 없으면 이유를 돌려줌
+  function blockError(def, atk) {
+    if (!isDefense(def)) return '방어에 쓸 수 있는 카드만 고를 수 있어요';
+    if (atk.element && def.element !== atk.element) {
+      const el = global.ELEMENTS[atk.element];
+      return `${el.icon}${el.name} 속성 공격은 ${el.name} 속성 카드로만 막을 수 있어요`;
+    }
+    if (atk.unblockable && !def.special) return '이 공격은 일반 방어로 막을 수 없어요';
+    return null;
+  }
+  function canUse(def, p) {
+    if (def.type === 'armor') return false;
+    if (def.type === 'magic' && p.mp < def.cost) return false;
+    return true;
+  }
+
+  /* ---------- 생성 ---------- */
+  function create(list) {
+    const s = {
+      players: shuffle(list.map((p) => ({
+        id: p.id, name: p.name, isBot: !!p.isBot,
+        hp: RULES.startHp, mp: RULES.startMp, hand: [], alive: true,
+      }))),
+      turn: 0,
+      round: 1,
+      phase: 'action', // action | defend | over
+      pending: [],     // 막아야 할 공격 대기열
+      deck: buildDeck(),
+      discard: [],
+      log: [],
+      fx: [],          // 화면 연출용(데미지 숫자 등)
+      winner: null,
+      seq: 0,
+    };
+    s.players.forEach((p) => draw(s, p, RULES.startHand));
+    log(s, { k: 'start' });
+    log(s, { k: 'turn', p: s.players[0].id, round: 1 });
+    return s;
+  }
+
+  function actorId(s) {
+    if (s.phase === 'action') return s.players[s.turn].id;
+    if (s.phase === 'defend') return s.pending[0].to;
+    return null;
+  }
+
+  /* ---------- 체력 변화 ---------- */
+  function damage(s, target, amount) {
+    if (!target.alive || amount <= 0) return 0;
+    const dealt = Math.min(target.hp, amount);
+    target.hp -= amount;
+    s.fx.push({ pid: target.id, kind: 'dmg', v: amount });
+    if (target.hp <= 0) {
+      target.hp = 0;
+      target.alive = false;
+      s.discard.push(...target.hand);
+      target.hand = [];
+      log(s, { k: 'dead', p: target.id });
+    }
+    return dealt;
+  }
+
+  function heal(s, p, amount) {
+    const before = p.hp;
+    p.hp = Math.min(RULES.maxHp, p.hp + amount);
+    const v = p.hp - before;
+    if (v > 0) s.fx.push({ pid: p.id, kind: 'heal', v });
+    return v;
+  }
+
+  function checkWin(s) {
+    const alive = s.players.filter((p) => p.alive);
+    if (alive.length > 1) return false;
+    s.phase = 'over';
+    s.pending = [];
+    s.winner = alive[0] ? alive[0].id : null;
+    log(s, alive[0] ? { k: 'win', p: alive[0].id } : { k: 'draw' });
+    return true;
+  }
+
+  /* ---------- 진행 ---------- */
+  function continueOrFinish(s) {
+    if (checkWin(s)) return;
+    while (s.pending.length && !P(s, s.pending[0].to).alive) s.pending.shift();
+    if (s.pending.length) {
+      s.phase = 'defend';
+      return;
+    }
+    finishAction(s);
+  }
+
+  function finishAction(s) {
+    const actor = s.players[s.turn];
+    if (actor.alive) draw(s, actor, 1);
+
+    let i = s.turn;
+    do {
+      i = (i + 1) % s.players.length;
+      if (i === 0) s.round++;
+    } while (!s.players[i].alive);
+
+    s.turn = i;
+    s.phase = 'action';
+    const p = s.players[i];
+    p.mp = Math.min(RULES.maxMp, p.mp + 1);
+    log(s, { k: 'turn', p: p.id, round: s.round });
+
+    if (s.round >= RULES.suddenDeathRound) {
+      const d = s.round - RULES.suddenDeathRound + 1;
+      log(s, { k: 'quake', p: p.id, v: d });
+      damage(s, p, d);
+      if (checkWin(s)) return;
+      if (!p.alive) finishAction(s);
+    }
+  }
+
+  /* ---------- 행동 처리 ---------- */
+  function apply(s, pid, a) {
+    if (!a || typeof a !== 'object') return '잘못된 행동이에요';
+    if (s.phase === 'over') return '게임이 끝났어요';
+    if (actorId(s) !== pid) return '지금은 당신 차례가 아니에요';
+    const p = P(s, pid);
+    const prevFx = s.fx;
+    s.fx = [];
+    const err = s.phase === 'action' ? doAction(s, p, a) : doDefend(s, p, a);
+    if (err) { s.fx = prevFx; return err; }
+    s.seq++;
+    return null;
+  }
+
+  function doAction(s, p, a) {
+    if (a.type === 'pray') {
+      log(s, { k: 'pray', p: p.id });
+      draw(s, p, 1);
+      finishAction(s);
+      return null;
+    }
+    if (a.type !== 'play') return '알 수 없는 행동이에요';
+
+    const card = p.hand.find((c) => c.uid === a.uid);
+    if (!card) return '그 카드가 없어요';
+    const def = CARDS[card.id];
+    if (def.type === 'armor') return '방어 카드는 공격받을 때만 쓸 수 있어요';
+    if (def.type === 'magic' && p.mp < def.cost) return `MP가 부족해요 (필요: ${def.cost})`;
+
+    let target = null;
+    if (needsTarget(def)) {
+      target = P(s, a.target);
+      if (!target || !target.alive || target.id === p.id) return '대상을 골라주세요';
+    }
+
+    removeCard(s, p, card.uid);
+    if (def.type === 'magic') p.mp -= def.cost;
+    const base = { p: p.id, card: card.id, to: target ? target.id : undefined };
+
+    if (def.type === 'weapon' || def.effect === 'attack' || def.effect === 'drain') {
+      log(s, { k: 'attack', ...base, v: def.atk });
+      s.pending.push({
+        from: p.id, to: target.id, atk: def.atk, card: card.id,
+        unblockable: !!def.unblockable, drain: def.effect === 'drain',
+        element: def.element || null,
+      });
+    } else if (def.effect === 'all') {
+      log(s, { k: 'attackAll', ...base, v: def.atk });
+      s.players.forEach((o) => {
+        if (o.alive && o.id !== p.id) s.pending.push({ from: p.id, to: o.id, atk: def.atk, card: card.id, element: def.element || null });
+      });
+    } else if (def.heal) {
+      const h = heal(s, p, def.heal);
+      log(s, { k: 'heal', ...base, v: h });
+    } else if (def.mp) {
+      const before = p.mp;
+      p.mp = Math.min(RULES.maxMp, p.mp + def.mp);
+      log(s, { k: 'mp', ...base, v: p.mp - before });
+    } else if (def.effect === 'steal') {
+      let v = 0;
+      if (target.hand.length) {
+        const [c] = target.hand.splice((Math.random() * target.hand.length) | 0, 1);
+        p.hand.push(c);
+        v = 1;
+      }
+      log(s, { k: 'steal', ...base, v });
+    } else if (def.effect === 'discard') {
+      const n = Math.min(2, target.hand.length);
+      for (let i = 0; i < n; i++) {
+        const [c] = target.hand.splice((Math.random() * target.hand.length) | 0, 1);
+        s.discard.push(c);
+      }
+      log(s, { k: 'curse', ...base, v: n });
+    }
+
+    continueOrFinish(s);
+    return null;
+  }
+
+  function doDefend(s, p, a) {
+    if (a.type !== 'defend') return '방어를 선택해주세요';
+    const atk = s.pending[0];
+    const uids = Array.isArray(a.uids) ? [...new Set(a.uids)] : [];
+    const cards = [];
+    for (const uid of uids) {
+      const c = p.hand.find((x) => x.uid === uid);
+      if (!c) return '그 카드가 없어요';
+      const err = blockError(CARDS[c.id], atk);
+      if (err) return err;
+      cards.push(c);
+    }
+
+    s.pending.shift();
+    cards.forEach((c) => removeCard(s, p, c.uid));
+    const attacker = P(s, atk.from);
+    const specials = cards.map((c) => CARDS[c.id].special).filter(Boolean);
+
+    const used = cards.map((c) => c.id);
+    if (specials.includes('evade')) {
+      log(s, { k: 'evade', p: p.id, cards: used });
+      s.fx.push({ pid: p.id, kind: 'miss' });
+    } else if (specials.includes('reflect')) {
+      log(s, { k: 'reflect', p: p.id, to: attacker.id, v: atk.atk, cards: used });
+      damage(s, attacker, atk.atk);
+    } else {
+      const defSum = cards.reduce((t, c) => t + (CARDS[c.id].def || 0), 0);
+      const dmg = Math.max(0, atk.atk - defSum);
+      if (dmg > 0) {
+        log(s, { k: 'hit', p: p.id, v: dmg, def: defSum, cards: used });
+        const dealt = damage(s, p, dmg);
+        if (atk.drain && attacker.alive && dealt > 0) {
+          heal(s, attacker, dealt);
+          log(s, { k: 'drain', p: attacker.id, v: dealt });
+        }
+      } else {
+        log(s, { k: 'block', p: p.id, def: defSum, cards: used });
+        s.fx.push({ pid: p.id, kind: 'block' });
+      }
+    }
+
+    continueOrFinish(s);
+    return null;
+  }
+
+  /* ---------- 다른 사람에게 보낼 화면용 상태(남의 손패는 가림) ---------- */
+  function view(s, pid) {
+    const v = JSON.parse(JSON.stringify(s));
+    v.deckCount = s.deck.length;
+    delete v.deck;
+    delete v.discard;
+    v.players.forEach((p) => {
+      p.handCount = p.hand.length;
+      if (p.id !== pid) p.hand = [];
+    });
+    return v;
+  }
+
+  /* ---------- 봇 AI ---------- */
+  function botAction(s, pid) {
+    const p = P(s, pid);
+    if (s.phase === 'defend') return { type: 'defend', uids: botDefend(p, s.pending[0]) };
+
+    const play = (x, t) => ({ type: 'play', uid: x.c.uid, target: t ? t.id : undefined });
+    const best = (arr, score) => arr.slice().sort((a, b) => score(b) - score(a))[0];
+    const opps = s.players.filter((o) => o.alive && o.id !== pid);
+    const usable = p.hand.map((c) => ({ c, d: CARDS[c.id] })).filter((x) => canUse(x.d, p));
+    const heals = usable.filter((x) => x.d.heal);
+
+    if (p.hp <= 12 && heals.length) return play(best(heals, (x) => x.d.heal));
+
+    const ether = usable.find((x) => x.d.mp);
+    if (ether && p.mp <= 3 && Math.random() < 0.7) return play(ether);
+
+    // 사람/봇 구분 없이 고름. 체력 낮은 상대를 조금 더 노리지만, 동점이면 무작위.
+    const pickTarget = () => {
+      if (Math.random() < 0.6) return opps[(Math.random() * opps.length) | 0];
+      const minHp = Math.min(...opps.map((o) => o.hp));
+      const weakest = opps.filter((o) => o.hp <= minHp + 3);
+      return weakest[(Math.random() * weakest.length) | 0];
+    };
+
+    const attacks = usable.filter((x) => isAttack(x.d));
+    if (attacks.length) {
+      const x = best(attacks, (y) => y.d.atk * (y.d.effect === 'all' ? opps.length : 1) + Math.random() * 4);
+      return play(x, x.d.effect === 'all' ? null : pickTarget());
+    }
+
+    const tricks = usable.filter((x) => x.d.effect === 'steal' || x.d.effect === 'discard');
+    if (tricks.length) {
+      const rich = opps.slice().sort((a, b) => b.hand.length - a.hand.length)[0];
+      if (rich.hand.length >= 3) return play(tricks[0], rich);
+    }
+
+    if (heals.length && p.hp <= RULES.maxHp - 15) return play(best(heals, (x) => -x.d.heal));
+    return { type: 'pray' };
+  }
+
+  function botDefend(p, atk) {
+    // 이 공격을 막을 수 있는 카드만 후보로 (속성/방어 불가 규칙 반영)
+    const armors = p.hand.filter((c) => !blockError(CARDS[c.id], atk));
+    const special = (k) => armors.find((c) => CARDS[c.id].special === k);
+    if (atk.atk >= 10 || atk.atk >= p.hp) {
+      const sp = special('reflect') || special('evade');
+      if (sp) return [sp.uid];
+    }
+    const pick = (list) => {
+      const sorted = list.slice().sort((a, b) => CARDS[a.id].def - CARDS[b.id].def);
+      const single = sorted.find((c) => CARDS[c.id].def >= atk.atk);
+      if (single) return [single.uid];
+      const out = [];
+      let sum = 0;
+      for (const c of sorted.reverse()) {
+        if (sum >= atk.atk) break;
+        out.push(c.uid);
+        sum += CARDS[c.id].def;
+      }
+      return out;
+    };
+    const normal = armors.filter((c) => !CARDS[c.id].special && CARDS[c.id].def);
+    // 공격에도 쓰는 친구 카드는 아껴 두고, 순수 방어 카드부터 씀
+    const pure = normal.filter((c) => CARDS[c.id].type === 'armor');
+    const first = pick(pure);
+    const firstSum = first.reduce((t, uid) => t + CARDS[p.hand.find((c) => c.uid === uid).id].def, 0);
+    if (firstSum >= atk.atk || atk.atk < p.hp / 2) return first;
+    return pick(normal);
+  }
+
+  global.Engine = {
+    RULES, create, apply, view, actorId, botAction,
+    needsTarget, isAttack, canUse, isDefense, blockError, addLog: log,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
