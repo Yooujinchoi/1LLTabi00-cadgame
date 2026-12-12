@@ -27,6 +27,10 @@ window.CARDS = {
     type: 'weapon', name: '롱소드', icon: '🗡️', img: 'cards/longsword.png', atk: 3, count: 10,
     info: '기본에 충실한 긴 칼. 상대 하나를 공격 3으로 베어요.',
   },
+  infinity: {
+    type: 'weapon', name: '무한의 대검', icon: '⚔️', img: 'cards/infinity.png', atk: 30, count: 1,
+    info: '번개를 두른 전설의 대검. 상대 하나를 공격 30으로 내리쳐요. 막지 못하면 한 방에 쓰러질 수도 있어요. 덱에 단 1장.',
+  },
 
   // 🛡️ 방어 — 공격받을 때 여러 장 겹쳐서 사용
   daegal: {
