@@ -76,7 +76,8 @@
   // 이 공격을 이 카드로 막을 수 있나? 막을 수 없으면 이유를 돌려줌
   function blockError(def, atk) {
     if (!isDefense(def)) return '방어에 쓸 수 있는 카드만 고를 수 있어요';
-    if (atk.element && def.element !== atk.element) {
+    // allElements: 모든 속성 공격을 막을 수 있는 방어 카드
+    if (atk.element && !def.allElements && def.element !== atk.element) {
       const el = global.ELEMENTS[atk.element];
       return `${el.icon}${el.name} 속성 공격은 ${el.name} 속성 카드로만 막을 수 있어요`;
     }

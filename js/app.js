@@ -497,6 +497,7 @@ function cardUsable(c, d, x) {
 }
 
 function elBadge(d) {
+  if (d.allElements) return '<span class="el-badge" style="--el:#e0569a" title="모든 속성 방어">🌈</span>';
   const el = d.element && ELEMENTS[d.element];
   return el ? `<span class="el-badge" style="--el:${el.color}" title="${el.name} 속성">${el.icon}</span>` : '';
 }
@@ -1210,6 +1211,7 @@ function dexStats(d) {
   if (d.effect === 'all') s.push('<span class="ds">전체 공격</span>');
   if (d.unblockable) s.push('<span class="ds warn">일반 방어 불가</span>');
   if (d.element) s.push(`<span class="ds el" style="--el:${ELEMENTS[d.element].color}">${elLabel(d.element)} 속성</span>`);
+  if (d.allElements) s.push('<span class="ds el" style="--el:#e0569a">🌈 전속성 방어</span>');
   s.push(`<span class="ds cnt">덱에 ${d.count}장</span>`);
   return s.join('');
 }
