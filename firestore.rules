@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// 우정파괴전 Firestore 보안 규칙
+// Firebase 콘솔 → Firestore Database → 규칙 탭에 통째로 붙여넣고 "게시"
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    // 관리자: 아이디 yooujin_choi 로 가입한 계정
+    function isAdmin() {
+      return signedIn() && request.auth.token.email == 'yooujin_choi@ufjeon.game';
+    }
+    function validProfile(d) {
+      return d.name is string && d.name.size() >= 1 && d.name.size() <= 12
+        && (d.avatar == null || (d.avatar is string && d.avatar.size() < 200000));
+    }
+
+    // 유저 프로필: 본인과 관리자만 읽기
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      // 처음 가입할 때 한 번: 번호·역할은 정해진 대로만
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['num', 'name', 'avatar', 'role', 'blocked', 'createdAt'])
+        && request.resource.data.blocked == false
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.num is string
+        && request.resource.data.num.matches('^[0-9]{6}$')
+        && (isAdmin()
+              ? (request.resource.data.num == '000000' && request.resource.data.role == 'admin')
+              : (request.resource.data.num != '000000' && request.resource.data.role == 'user'))
+        && getAfter(/databases/$(database)/documents/nums/$(request.resource.data.num)).data.uid == uid
+        && validProfile(request.resource.data);
+
+      // 본인은 이름·사진만, 관리자는 이름·사진·차단만 바꿀 수 있음 (번호·역할은 아무도 못 바꿈)
+      allow update: if validProfile(request.resource.data) && (
+          (signedIn() && request.auth.uid == uid && resource.data.blocked == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar']))
+          || (isAdmin()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatar', 'blocked'])
+            && request.resource.data.blocked is bool)
+        );
+
+      allow delete: if false;
+    }
+
+    // 번호표: 번호가 겹치지 않게 하는 용도. 프로필을 처음 만들 때 같이 한 번만 생성
+    match /nums/{num} {
+      allow read: if isAdmin();
+      allow create: if signedIn()
+        && num.matches('^[0-9]{6}$')
+        && (num != '000000' || isAdmin())
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && !exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.num == num;
+      allow update, delete: if false;
+    }
+  }
+}

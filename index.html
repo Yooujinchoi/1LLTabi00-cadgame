@@ -13,13 +13,74 @@
 </head>
 <body>
 
+  <!-- 로그인 -->
+  <section id="auth" class="screen hidden">
+    <div class="title-wrap">
+      <h1 class="logo"><span>우정</span><span>파괴전</span></h1>
+      <p class="tagline">친구들만 들어오는 카드 배틀</p>
+
+      <div class="panel auth-panel">
+        <button id="btnGoogle" class="btn btn-big btn-google" type="button"><span class="g-mark" aria-hidden="true">G</span>Google로 계속하기</button>
+
+        <div class="or"><span>또는 아이디로</span></div>
+
+        <div class="auth-tabs" role="tablist">
+          <button type="button" role="tab" data-auth="login" aria-selected="true">로그인</button>
+          <button type="button" role="tab" data-auth="signup" aria-selected="false">회원가입</button>
+        </div>
+
+        <form id="idForm" class="id-form" novalidate>
+          <label class="field">
+            <span>아이디</span>
+            <input id="idInput" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="영문·숫자·_ 3~20자">
+          </label>
+          <label class="field">
+            <span>비밀번호</span>
+            <input id="pwInput" type="password" autocomplete="current-password" placeholder="6자 이상">
+          </label>
+          <label class="field signup-only hidden">
+            <span>비밀번호 확인</span>
+            <input id="pw2Input" type="password" autocomplete="new-password">
+          </label>
+          <button id="btnIdSubmit" class="btn btn-sun btn-big" type="submit">로그인</button>
+        </form>
+        <p id="authMsg" class="auth-msg" role="alert"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 관리자 -->
+  <section id="admin" class="screen hidden">
+    <div class="admin-wrap">
+      <div class="admin-head">
+        <h2>관리자</h2>
+        <button id="btnAdminBack" class="btn btn-small">돌아가기</button>
+      </div>
+      <div class="panel">
+        <div class="admin-tools">
+          <input id="adminSearch" placeholder="이름이나 번호로 찾기" autocomplete="off" aria-label="유저 찾기">
+          <button id="btnAdminReload" class="btn btn-small" type="button">새로고침</button>
+        </div>
+        <p id="adminCount" class="admin-count"></p>
+        <ul id="userList" class="user-list"></ul>
+      </div>
+    </div>
+  </section>
+
   <!-- 타이틀 -->
-  <section id="title" class="screen">
+  <section id="title" class="screen hidden">
     <div class="title-wrap">
       <h1 class="logo"><span>우정</span><span>파괴전</span></h1>
       <p class="tagline">친구 얼굴 붙이고 싸우는 카드 배틀</p>
 
       <div class="panel">
+        <div class="account-bar">
+          <span id="myNum" class="num-tag"></span>
+          <span class="account-btns">
+            <button id="btnAdmin" class="btn btn-small btn-pink hidden" type="button">관리자</button>
+            <button id="btnLogout" class="btn btn-small btn-ghost" type="button">로그아웃</button>
+          </span>
+        </div>
         <label class="photo-pick">
           <div id="myAvatar"></div>
           <input type="file" id="avatarFile" accept="image/*" hidden>
@@ -138,8 +199,13 @@
   </div>
 
   <div id="toast" role="status"></div>
-  <div id="busy" class="hidden"><div class="spinner"></div><span id="busyText"></span></div>
+  <div id="busy"><div class="spinner"></div><span id="busyText">불러오는 중…</span></div>
 
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-config.js"></script>
+  <script src="js/account.js"></script>
   <script src="js/sound.js"></script>
   <script src="js/cards.js"></script>
   <script src="js/engine.js"></script>

@@ -69,7 +69,7 @@ function busy(on, text) {
   if (text) $('#busyText').textContent = text;
 }
 function show(id) {
-  ['title', 'lobby', 'game'].forEach((s) => $('#' + s).classList.toggle('hidden', s !== id));
+  ['auth', 'admin', 'title', 'lobby', 'game'].forEach((s) => $('#' + s).classList.toggle('hidden', s !== id));
   // 볼륨 버튼: 게임 중엔 위쪽 바(나가기 옆), 그 외엔 화면 구석
   // 채팅: 대기실에선 아래에 붙여 두고, 게임 중엔 버튼으로 여는 창
   const chat = $('#chatBox');
@@ -156,9 +156,11 @@ function requireName() {
   if (!n) { toast('닉네임을 입력하세요'); $('#nameInput').focus(); return false; }
   App.name = cleanName(n);
   store('uf_name', App.name);
+  saveMyProfile({ name: App.name });
   return true;
 }
-function meProfile(id) { return { id, name: App.name, avatar: App.avatar }; }
+function meProfile(id) { return { id, name: App.name, avatar: App.avatar, num: App.account ? App.account.num : null }; }
+function cleanNum(n) { return typeof n === 'string' && /^[0-9]{6}$/.test(n) ? n : null; }
 
 /* ---------- 공통: 행동 보내기 ---------- */
 function sendAction(a) {
@@ -209,7 +211,7 @@ function hostOnMsg(conn, m) {
     if (App.started) return reject('이미 게임이 진행 중이에요');
     if (App.lobby.length >= MAX_PLAYERS && !profileOf(conn.peer)) return reject('방이 꽉 찼어요');
     App.conns.set(conn.peer, conn);
-    const prof = { id: conn.peer, name: cleanName(m.name), avatar: cleanAvatar(m.avatar) };
+    const prof = { id: conn.peer, name: cleanName(m.name), avatar: cleanAvatar(m.avatar), num: cleanNum(m.num) };
     const i = App.lobby.findIndex((p) => p.id === conn.peer);
     if (i >= 0) App.lobby[i] = prof; else App.lobby.push(prof);
     toast(`${prof.name} 입장!`);
@@ -375,7 +377,7 @@ function clientJoin() {
     conn.on('open', () => {
       clearTimeout(timer);
       App.hostSeen = Date.now();
-      conn.send({ t: 'hello', name: App.name, avatar: App.avatar });
+      conn.send({ t: 'hello', name: App.name, avatar: App.avatar, num: App.account ? App.account.num : null });
     });
     conn.on('data', clientOnMsg);
     conn.on('close', () => {
@@ -396,7 +398,7 @@ function clientOnMsg(m) {
     busy(false);
     App.code = m.code;
     App.lobby = (Array.isArray(m.players) ? m.players : []).map((p) => ({
-      id: String(p.id), name: cleanName(p.name), avatar: cleanAvatar(p.avatar), isBot: !!p.isBot, isHost: !!p.isHost,
+      id: String(p.id), name: cleanName(p.name), avatar: cleanAvatar(p.avatar), num: cleanNum(p.num), isBot: !!p.isBot, isHost: !!p.isHost,
     }));
     App.view = null;
     App.lastLogCount = 0;
@@ -436,7 +438,7 @@ function leave() {
   Object.assign(App, { mode: null, myId: null, code: null, lobby: [], started: false, game: null, view: null, sel: null });
   App.defSel.clear();
   if (peer) try { peer.destroy(); } catch (e) { /* ignore */ }
-  show('title');
+  show(App.account ? 'title' : 'auth');
 }
 
 /* =========================================================
@@ -453,6 +455,7 @@ function renderLobby() {
       ${isHost && p.isBot ? `<button class="kick" data-kick="${esc(p.id)}" aria-label="${esc(p.name)} 빼기">✕</button>` : ''}
       ${avatarHTML(p)}
       <span class="pname">${esc(p.name)}${p.id === App.myId ? ' (나)' : ''}</span>
+      ${p.num ? `<span class="pnum">#${esc(p.num)}</span>` : ''}
     </li>`).join('');
   $('#hostCtrls').classList.toggle('hidden', !isHost);
   $('#waitMsg').classList.toggle('hidden', isHost);
@@ -1186,6 +1189,212 @@ function onAct(act) {
   }
 }
 
+/* =========================================================
+   계정: 로그인 화면 / 내 번호 / 관리자 화면
+   ========================================================= */
+let authMode = 'login';
+function authMsg(text, ok) {
+  const m = $('#authMsg');
+  m.textContent = text || '';
+  m.classList.toggle('ok', !!ok);
+}
+function setAuthMode(mode) {
+  authMode = mode;
+  document.querySelectorAll('[data-auth]').forEach((b) => b.setAttribute('aria-selected', b.dataset.auth === mode));
+  document.querySelector('.signup-only').classList.toggle('hidden', mode !== 'signup');
+  $('#pwInput').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
+  $('#btnIdSubmit').textContent = mode === 'signup' ? '가입하고 시작' : '로그인';
+  authMsg('');
+}
+
+async function authRun(fn, text) {
+  authMsg('');
+  busy(true, text);
+  try {
+    await fn();
+  } catch (e) {
+    busy(false);
+    authMsg(Account.errMsg(e));
+  }
+}
+
+function onIdSubmit(e) {
+  e.preventDefault();
+  const id = Account.normId($('#idInput').value);
+  const pw = $('#pwInput').value;
+  if (!Account.validId(id)) return authMsg('아이디는 영문·숫자·_ 3~20자로 해 주세요');
+  if (pw.length < 6) return authMsg('비밀번호는 6자 이상으로 해 주세요');
+  if (authMode === 'signup') {
+    if (pw !== $('#pw2Input').value) return authMsg('비밀번호 확인이 달라요');
+    authRun(() => Account.signUpId(id, pw), '가입하는 중…');
+  } else {
+    authRun(() => Account.signInId(id, pw), '로그인 중…');
+  }
+}
+
+// 로그인 상태가 바뀔 때마다 (새로고침 포함)
+async function onAuthChange(u) {
+  if (!u) {
+    App.account = null;
+    App.uid = null;
+    busy(false);
+    if (App.mode) leave();
+    show('auth');
+    return;
+  }
+  busy(true, '내 정보 불러오는 중…');
+  try {
+    const data = await Account.loadOrCreate(u, {
+      name: cleanName(App.name || u.displayName || Account.idOf(u) || '친구'),
+      avatar: App.avatar,
+    });
+    if (data.blocked) {
+      await Account.signOut();
+      authMsg('차단된 계정이에요. 관리자에게 물어보세요');
+      return;
+    }
+    App.uid = u.uid;
+    App.account = { ...data, isAdmin: data.role === 'admin' && Account.isAdminUser(u) };
+    App.name = cleanName(data.name);
+    store('uf_name', App.name);
+    if (data.avatar) {
+      App.avatar = cleanAvatar(data.avatar);
+      store('uf_avatar', App.avatar);
+    } else if (App.avatar) {
+      saveMyProfile({ avatar: App.avatar }); // 이 기기에 있던 사진을 계정에 올림
+    }
+    $('#nameInput').value = App.name;
+    renderMyAvatar();
+    renderAccountBar();
+    busy(false);
+    $('#pwInput').value = $('#pw2Input').value = '';
+    show('title');
+  } catch (e) {
+    console.error(e);
+    busy(false);
+    authMsg(Account.errMsg(e));
+    try { await Account.signOut(); } catch (e2) { /* ignore */ }
+  }
+}
+
+function renderAccountBar() {
+  const a = App.account;
+  if (!a) return;
+  $('#myNum').innerHTML = `<small>내 번호</small> #${esc(a.num)}${a.isAdmin ? ' <b>관리자</b>' : ''}`;
+  $('#btnAdmin').classList.toggle('hidden', !a.isAdmin);
+}
+
+// 이름·사진 바뀌면 계정에 저장 (바뀐 것만)
+function saveMyProfile(patch) {
+  const a = App.account;
+  if (!a || !App.uid) return;
+  const diff = {};
+  for (const k in patch) if (patch[k] !== a[k]) diff[k] = patch[k];
+  if (!Object.keys(diff).length) return;
+  Object.assign(a, diff);
+  Account.saveProfile(App.uid, diff).catch((e) => toast(Account.errMsg(e)));
+}
+
+async function logout() {
+  if (!confirm('로그아웃할까요?')) return;
+  if (App.mode) leave();
+  await Account.signOut();
+}
+
+/* ---------- 관리자 화면 ---------- */
+let adminUsers = [];
+async function openAdmin() {
+  if (!App.account || !App.account.isAdmin) return;
+  show('admin');
+  await loadAdminUsers();
+}
+async function loadAdminUsers() {
+  $('#adminCount').textContent = '불러오는 중…';
+  try {
+    adminUsers = await Account.listUsers();
+    renderAdmin();
+  } catch (e) {
+    $('#adminCount').textContent = Account.errMsg(e);
+  }
+}
+function fmtDate(ts) {
+  const d = ts && ts.toDate ? ts.toDate() : null;
+  return d ? `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}` : '';
+}
+function renderAdmin() {
+  const q = $('#adminSearch').value.trim().toLowerCase();
+  const list = adminUsers.filter((u) => !q || String(u.name).toLowerCase().includes(q) || String(u.num).includes(q));
+  const blocked = adminUsers.filter((u) => u.blocked).length;
+  $('#adminCount').textContent = `전체 ${adminUsers.length}명${blocked ? ` · 차단 ${blocked}명` : ''}${q ? ` · 찾은 결과 ${list.length}명` : ''}`;
+  $('#userList').innerHTML = list.map((u) => {
+    const admin = u.role === 'admin';
+    return `<li class="${u.blocked ? 'is-blocked' : ''}">
+      ${avatarHTML({ name: u.name, avatar: cleanAvatar(u.avatar) }, 'xs')}
+      <div class="u-info">
+        <b>${esc(u.name)}${u.uid === App.uid ? ' (나)' : ''}</b>
+        <span><span class="u-num">#${esc(u.num)}</span>${admin ? ' <em class="u-admin">관리자</em>' : ''}${u.blocked ? ' <em class="u-blocked">차단됨</em>' : ''} ${fmtDate(u.createdAt) ? `· ${fmtDate(u.createdAt)} 가입` : ''}</span>
+      </div>
+      <div class="u-btns">
+        <button class="btn btn-small" data-uact="rename" data-uid="${esc(u.uid)}">이름</button>
+        ${u.avatar ? `<button class="btn btn-small" data-uact="nopic" data-uid="${esc(u.uid)}">사진 삭제</button>` : ''}
+        ${admin ? '' : `<button class="btn btn-small ${u.blocked ? 'btn-sky' : 'btn-pink'}" data-uact="${u.blocked ? 'unblock' : 'block'}" data-uid="${esc(u.uid)}">${u.blocked ? '차단 풀기' : '차단'}</button>`}
+      </div>
+    </li>`;
+  }).join('') || '<li class="empty">아무도 없어요</li>';
+}
+async function onAdminAct(act, uid) {
+  const u = adminUsers.find((x) => x.uid === uid);
+  if (!u) return;
+  let patch = null;
+  if (act === 'rename') {
+    const n = prompt(`#${u.num}의 새 이름 (12자까지)`, u.name);
+    if (n == null || !n.trim()) return;
+    patch = { name: cleanName(n) };
+  } else if (act === 'nopic') {
+    if (!confirm(`${u.name}의 사진을 지울까요?`)) return;
+    patch = { avatar: null };
+  } else if (act === 'block') {
+    if (!confirm(`${u.name}(#${u.num})을 차단할까요? 다음 로그인부터 못 들어와요`)) return;
+    patch = { blocked: true };
+  } else if (act === 'unblock') {
+    patch = { blocked: false };
+  }
+  if (!patch) return;
+  try {
+    await Account.adminUpdate(uid, patch);
+    Object.assign(u, patch);
+    if (uid === App.uid) { Object.assign(App.account, patch); if (patch.name) { App.name = patch.name; $('#nameInput').value = App.name; renderMyAvatar(); } }
+    renderAdmin();
+    toast('저장했어요');
+  } catch (e) {
+    toast(Account.errMsg(e));
+  }
+}
+
+function initAccount() {
+  document.querySelectorAll('[data-auth]').forEach((b) => { b.onclick = () => setAuthMode(b.dataset.auth); });
+  $('#idForm').addEventListener('submit', onIdSubmit);
+  $('#btnGoogle').onclick = () => authRun(() => Account.signInGoogle(), '구글 로그인 중…');
+  $('#btnLogout').onclick = logout;
+  $('#btnAdmin').onclick = openAdmin;
+  $('#btnAdminBack').onclick = () => show('title');
+  $('#btnAdminReload').onclick = loadAdminUsers;
+  $('#adminSearch').addEventListener('input', renderAdmin);
+  $('#userList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-uact]');
+    if (b) onAdminAct(b.dataset.uact, b.dataset.uid);
+  });
+
+  if (!window.Account || !Account.ok) {
+    busy(false);
+    show('auth');
+    authMsg('로그인 서버를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요');
+    return;
+  }
+  Account.redirectResult().catch((e) => authMsg(Account.errMsg(e)));
+  Account.onChange(onAuthChange);
+}
+
 /* ---------- 시작 ---------- */
 function init() {
   App.name = load('uf_name') || '';
@@ -1201,6 +1410,7 @@ function init() {
       App.avatar = await loadAvatar(f);
       store('uf_avatar', App.avatar);
       renderMyAvatar();
+      saveMyProfile({ avatar: App.avatar });
     } catch (err) { toast('사진을 불러올 수 없어요'); }
     e.target.value = '';
   });
@@ -1217,6 +1427,7 @@ function init() {
   $('#btnQuit').onclick = () => { if (confirm('게임에서 나갈까요?')) leave(); };
   initVolume();
   initChat();
+  $('#nameInput').addEventListener('change', () => { if ($('#nameInput').value.trim()) requireName(); });
 
   $('#playerList').addEventListener('click', (e) => {
     const b = e.target.closest('[data-kick]');
@@ -1244,6 +1455,7 @@ function init() {
 
   const room = new URLSearchParams(location.search).get('room');
   if (room) $('#codeInput').value = room.toUpperCase().slice(0, 4);
+  initAccount();
 }
 
 init();

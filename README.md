@@ -25,7 +25,9 @@
 | `js/engine.js` | 게임 규칙 + 봇 AI (방장 기기에서 계산) |
 | `js/app.js` | 화면, 방 만들기/입장, 네트워크 |
 | `js/sound.js` | 효과음 재생 |
-| `js/firebase-config.js` | Firebase 설정값 (로그인 기능용, 준비 중) |
+| `js/firebase-config.js` | Firebase 설정값 (공개돼도 되는 값) |
+| `js/account.js` | 로그인(구글·아이디), 고유번호 발급, 관리자 기능 |
+| `firestore.rules` | Firestore 보안 규칙 — 콘솔 **Firestore → 규칙** 탭에 붙여넣고 게시 |
 | `css/style.css` | 디자인 |
 | `cards/` | 친구 사진 카드 그림 |
 | `sounds/` | 효과음 파일 |
