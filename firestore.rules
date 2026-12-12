@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// 우정파괴전 Firestore 보안 규칙
+// 울피드 Firestore 보안 규칙
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 통째로 붙여넣고 "게시"
 service cloud.firestore {
   match /databases/{database}/documents {

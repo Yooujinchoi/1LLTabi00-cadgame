@@ -1,5 +1,5 @@
 /* =========================================================
-   우정파괴전 — 문방구 딱지 + 스티커 사진 스타일
+   울피드 — 문방구 딱지 + 스티커 사진 스타일
    굵은 검정 외곽선, 흐림 없는 그림자, 살짝 기운 사진 스티커
    ========================================================= */
 :root {
@@ -183,6 +183,7 @@ input::placeholder { color: #8f8aa6; }
 }
 .logo span:first-child { font-size: 64px; margin-right: 70px; }
 .logo span:last-child { font-size: 84px; margin-left: 20px; }
+.logo span:only-child { font-size: 96px; margin: 0; }
 .tagline { color: var(--paper); font-size: 17px; margin: 14px 0 18px; }
 
 .panel {

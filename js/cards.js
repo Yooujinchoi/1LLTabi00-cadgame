@@ -26,7 +26,7 @@ window.CARDS = {
 
   // 🛡️ 방어 — 공격받을 때 여러 장 겹쳐서 사용
   daegal: {
-    type: 'armor', name: '서호대갈통', icon: '🗿', def: 4, count: 18,
+    type: 'armor', name: '서호대갈통', icon: '🗿', img: 'cards/daegal.png', def: 4, count: 18,
     info: '윤서호의 단단한 대갈통. 공격을 4만큼 막아요. 여러 장 겹치면 더 많이 막아요.',
   },
 

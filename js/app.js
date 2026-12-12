@@ -468,7 +468,7 @@ function renderLobby() {
 function copyInvite() {
   const url = `${location.origin}${location.pathname}?room=${App.code}`;
   if (navigator.share && /Mobi/i.test(navigator.userAgent)) {
-    navigator.share({ title: '우정파괴전', text: `방 코드 ${App.code}`, url }).catch(() => {});
+    navigator.share({ title: '울피드', text: `방 코드 ${App.code}`, url }).catch(() => {});
     return;
   }
   navigator.clipboard.writeText(url).then(() => toast('초대 링크를 복사했어요'), () => prompt('이 링크를 복사하세요', url));
