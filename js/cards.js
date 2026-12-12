@@ -23,6 +23,10 @@ window.CARDS = {
     type: 'weapon', name: '김울꼬털', icon: '🧶', img: 'cards/kkotul.png', atk: 1, count: 20,
     info: '김울의 꼬털. 공격력은 1뿐이지만 덱에 제일 많아요.',
   },
+  longsword: {
+    type: 'weapon', name: '롱소드', icon: '🗡️', img: 'cards/longsword.png', atk: 3, count: 10,
+    info: '기본에 충실한 긴 칼. 상대 하나를 공격 3으로 베어요.',
+  },
 
   // 🛡️ 방어 — 공격받을 때 여러 장 겹쳐서 사용
   daegal: {
