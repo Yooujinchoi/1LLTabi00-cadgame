@@ -37,6 +37,10 @@ window.CARDS = {
     type: 'armor', name: '서호대갈통', icon: '🗿', img: 'cards/daegal.png', def: 4, count: 18,
     info: '윤서호의 단단한 대갈통. 공격을 4만큼 막아요. 여러 장 겹치면 더 많이 막아요.',
   },
+  warden: {
+    type: 'armor', name: '파수꾼의 갑옷', icon: '🛡️', img: 'cards/warden.png', def: 10, count: 6,
+    info: '붉은 망토를 두른 파수꾼의 갑옷. 공격을 10만큼 막아요.',
+  },
   haesin: {
     type: 'armor', name: '해신작쇼', icon: '🛡️', img: 'cards/haesin.png', def: 20, allElements: true, count: 3,
     info: '어둠 속에서 깨어난 갑옷. 공격을 20만큼 막고, 어떤 속성 공격이든 막을 수 있어요.',
