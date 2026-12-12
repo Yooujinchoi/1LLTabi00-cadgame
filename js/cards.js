@@ -39,10 +39,14 @@ window.CARDS = {
     type: 'item', name: '김울표파스타', icon: '🍝', heal: 2, count: 12,
     info: '김울이 직접 만든 파스타. 체력을 2 회복해요.',
   },
+  tear: {
+    type: 'item', name: '여신의 눈물', icon: '💧', img: 'cards/tear.png', mp: 10, count: 8,
+    info: '여신이 흘린 푸른 눈물. MP를 10 회복해요.',
+  },
 
   // ✨ 특수스킬 — MP를 소모. 카드로 한 번 쓰면 스킬로 배워서, 그 뒤로는 카드 없이 MP만 있으면 계속 사용
   ipnaemsae: {
-    type: 'magic', name: '김민준입냄새', icon: '🤢', effect: 'attack', atk: 10, cost: 8, count: 8,
+    type: 'magic', name: '김민준입냄새', icon: '🤢', img: 'cards/ipnaemsae.png', effect: 'attack', atk: 10, cost: 8, count: 8,
     info: '김민준의 입냄새를 상대 하나에게 뿜어 공격 10. MP 8을 써요.',
   },
 };

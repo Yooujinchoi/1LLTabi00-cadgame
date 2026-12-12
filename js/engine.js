@@ -10,8 +10,8 @@
   const RULES = {
     startHp: 30,
     maxHp: 50,
-    startMp: 5,
-    maxMp: 20,
+    startMp: 20,
+    maxMp: 30,
     startHand: 6,
     maxHand: 10,
     suddenDeathRound: 12, // 이 라운드부터 매 차례 체력이 깎임(게임이 끝없이 늘어지는 것 방지)
@@ -383,7 +383,7 @@
     if (p.hp <= 12 && heals.length) return play(best(heals, (x) => x.d.heal));
 
     const ether = usable.find((x) => x.d.mp);
-    if (ether && p.mp <= 3 && Math.random() < 0.7) return play(ether);
+    if (ether && p.mp < 10 && Math.random() < 0.7) return play(ether);
 
     // 사람/봇 구분 없이 고름. 체력 낮은 상대를 조금 더 노리지만, 동점이면 무작위.
     const pickTarget = () => {
