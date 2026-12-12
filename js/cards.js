@@ -61,6 +61,11 @@ window.CARDS = {
     type: 'armor', name: '해신작쇼', icon: '🛡️', img: 'cards/haesin.png', def: 20, allElements: true, count: 3,
     info: '어둠 속에서 깨어난 갑옷. 공격을 20만큼 막고, 어떤 속성 공격이든 막을 수 있어요.',
   },
+  gargoyle: {
+    type: 'armor', name: '가고일 돌갑옷', icon: '🗿', img: 'cards/gargoyle.png',
+    def: 30, count: 2,
+    info: '가고일의 돌로 만든 단단한 갑옷. 공격을 30까지 막아요.',
+  },
 
   // 🍎 아이템 — 내 차례에 사용
   pasta: {
