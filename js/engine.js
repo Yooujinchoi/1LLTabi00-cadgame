@@ -42,7 +42,13 @@
     if (s.log.length > 80) s.log.shift();
   }
 
+  // 이미 배운 특수스킬의 카드인가 (그런 카드는 그 사람 손에 안 들어옴)
+  function learned(p, id) {
+    return CARDS[id].type === 'magic' && p.skills && p.skills.includes(id);
+  }
+
   function draw(s, p, n) {
+    let tries = s.deck.length + s.discard.length + 1; // 배운 스킬 카드만 남았을 때 무한 반복 방지
     for (let i = 0; i < n; i++) {
       if (p.hand.length >= RULES.maxHand) return;
       if (!s.deck.length) {
@@ -50,8 +56,25 @@
         s.discard = [];
       }
       if (!s.deck.length) return;
-      p.hand.push(s.deck.pop());
+      const c = s.deck.pop();
+      if (learned(p, c.id)) {
+        // 이미 배운 스킬 카드는 버리고 다시 뽑음
+        s.discard.push(c);
+        i--;
+        if (--tries <= 0) return;
+        continue;
+      }
+      p.hand.push(c);
     }
+  }
+
+  // 손에 있는 배운 스킬 카드를 버리고 그만큼 새로 뽑기
+  function purgeLearned(s, p) {
+    const out = p.hand.filter((c) => learned(p, c.id));
+    if (!out.length) return;
+    p.hand = p.hand.filter((c) => !learned(p, c.id));
+    s.discard.push(...out);
+    draw(s, p, out.length);
   }
 
   function removeCard(s, p, uid) {
@@ -69,7 +92,8 @@
   function needsTarget(def) {
     if (def.allTargets) return false; // 전체 공격 카드는 대상 안 고름
     return isWeaponLike(def) ||
-      (def.type === 'magic' && ['attack', 'drain', 'steal', 'discard'].includes(def.effect));
+      ['steal', 'discard'].includes(def.effect) || // 뺏기/버리게 하기는 마법이든 아이템이든 대상 필요
+      (def.type === 'magic' && ['attack', 'drain'].includes(def.effect));
   }
   function isAttack(def) {
     return isWeaponLike(def) || (def.type === 'magic' && ['attack', 'drain', 'all'].includes(def.effect));
@@ -89,10 +113,9 @@
     if (atk.unblockable && !def.special) return '이 공격은 일반 방어로 막을 수 없어요';
     return null;
   }
-  // 마법 카드의 MP 비용: 이미 배운 스킬의 카드면 공짜
-  function cardCost(def, p, id) {
-    if (def.type !== 'magic') return 0;
-    return p.skills && p.skills.includes(id) ? 0 : def.cost;
+  // 마법 카드의 MP 비용: 처음 쓸 때(카드로 배울 때)도 MP를 씀
+  function cardCost(def) {
+    return def.type === 'magic' ? def.cost : 0;
   }
   function canUse(def, p, id) {
     if (def.type === 'armor' && !isWeaponLike(def)) return false;
@@ -178,6 +201,8 @@
 
   function finishAction(s) {
     const actor = s.players[s.turn];
+    // 도둑질 등으로 배운 스킬 카드가 손에 들어왔으면 정리
+    s.players.forEach((q) => { if (q.alive) purgeLearned(s, q); });
     // 카드를 쓰면 1장 보충. 스킬은 카드를 안 쓰니 보충 없음
     if (actor.alive && !s.noDraw) draw(s, actor, 1);
     s.noDraw = false;
@@ -259,9 +284,12 @@
     removeCard(s, p, card.uid);
     if (def.type === 'magic') {
       p.mp -= cost;
-      if (!p.skills.includes(card.id)) {
+      if (def.once) {
+        // 일회용 스킬: 아이템처럼 카드를 쓰면 끝. 배우지 않으니 다시 뽑으면 또 쓸 수 있음
+      } else if (!p.skills.includes(card.id)) {
         p.skills.push(card.id);
         log(s, { k: 'learn', p: p.id, card: card.id });
+        purgeLearned(s, p); // 같은 스킬 카드가 손에 더 있으면 버리고 새로 뽑음
       }
     }
     effect(s, p, def, card.id, target, false);
@@ -312,11 +340,13 @@
       p.mp = Math.min(RULES.maxMp, p.mp + def.mp);
       log(s, { k: 'mp', ...base, v: p.mp - before });
     } else if (def.effect === 'steal') {
+      // 상대 손패에서 무작위로 steal장(기본 1장) 뺏기. 내 손패 최대치까지만
       let v = 0;
-      if (target.hand.length) {
+      const n = def.steal || 1;
+      while (v < n && target.hand.length && p.hand.length < RULES.maxHand) {
         const [c] = target.hand.splice((Math.random() * target.hand.length) | 0, 1);
         p.hand.push(c);
-        v = 1;
+        v++;
       }
       log(s, { k: 'steal', ...base, v });
     } else if (def.effect === 'discard') {

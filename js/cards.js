@@ -3,6 +3,7 @@
    - 숫자(atk 공격력 / def 방어력 / heal 회복 / cost MP / count 덱 수량)를
      바꿔서 밸런스를 조절하세요.
    - info 는 카드 도감에 나오는 설명이에요.
+   - once: true 를 붙인 특수스킬은 일회용: 스킬로 배우지 않고, 아이템처럼 카드를 뽑았을 때만 써요.
    - img 를 넣으면 이모지(icon) 대신 그 그림이 아이콘으로 나와요 (배경이 투명한 png 추천).
    - 새 카드를 추가할 때는 아래 형식 그대로 한 줄 추가하면 됩니다.
    ========================================================= */
@@ -75,9 +76,15 @@ window.CARDS = {
     info: '만 년 동안 끓인 수프. 체력과 MP를 20씩 회복해요.',
   },
 
+
   // ✨ 특수스킬 — MP를 소모. 카드로 한 번 쓰면 스킬로 배워서, 그 뒤로는 카드 없이 MP만 있으면 계속 사용
   ipnaemsae: {
     type: 'magic', name: '김민준입냄새', icon: '🤢', img: 'cards/ipnaemsae.png', effect: 'attack', atk: 10, cost: 8, count: 8,
     info: '김민준의 입냄새를 상대 하나에게 뿜어 공격 10. MP 8을 써요.',
+  },
+  takel: {
+    type: 'magic', name: 'L을가져가김울', icon: '🫳', art: 'cards/takel.webp',
+    effect: 'steal', steal: 3, cost: 10, once: true, count: 2,
+    info: 'L을 가져가는 김울. 상대 하나를 골라 그 사람 손패에서 카드 3장을 무작위로 뺏어 와요. MP 10을 써요. 일회용이라 스킬로 남지 않고, 카드를 뽑았을 때만 쓸 수 있어요.',
   },
 };

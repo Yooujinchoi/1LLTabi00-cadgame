@@ -517,7 +517,10 @@ function elBadge(d) {
 }
 // 카드 아이콘: 그림(img)이 있으면 그림, 없으면 이모지
 function ico(d) {
-  return d.img ? `<img class="ico" src="${esc(d.img)}" alt="">` : d.icon;
+  if (d.img) return `<img class="ico" src="${esc(d.img)}" alt="">`;
+  // 사진 카드는 작은 동그라미 사진으로 (스킬 버튼·기록 등)
+  if (d.art) return `<img class="ico ico-art" src="${esc(d.art)}" alt="">`;
+  return d.icon;
 }
 function elLabel(key) {
   const el = key && ELEMENTS[key];
@@ -529,6 +532,7 @@ function cardStat(d) {
   if (d.type === 'weapon') return [d.atk, '공격'];
   if (d.type === 'armor') return d.special === 'evade' ? ['회피', ''] : d.special === 'reflect' ? ['반사', ''] : [d.def, '방어'];
   if (d.type === 'item') {
+    if (d.effect === 'steal') return [d.steal || 1, '장 뺏기'];
     if (d.heal && d.mp) return ['+' + d.heal, '체력·MP'];
     return d.heal ? ['+' + d.heal, '회복'] : ['+' + d.mp, 'MP'];
   }
@@ -548,6 +552,7 @@ function artCardInner(d) {
   const stats = [];
   if (d.atk) stats.push(`<span><b>${d.atk}</b><small>공격</small></span>`);
   if (d.def) stats.push(`<span><b>${d.def}</b><small>방어</small></span>`);
+  if (d.effect === 'steal') stats.push(`<span><b>${d.steal || 1}</b><small>장 뺏기</small></span>`);
   return `${elBadge(d)}
     <span class="card-art" style="background-image:url('${esc(d.art)}')"></span>
     <span class="card-name">${esc(d.name)}</span>
@@ -559,6 +564,7 @@ function cardHTML(c, d, usable, sel, cost = d.cost) {
   const elCls = d.element ? ` el-${d.element}` : '';
   if (d.art) {
     return `<button type="button" class="card art t-${d.type}${elCls}${sel ? ' sel' : ''}" data-uid="${esc(c.uid)}" aria-disabled="${!usable}" aria-pressed="${sel}">
+      ${d.cost ? `<span class="cost" title="MP ${cost}">${cost}</span>` : ''}
       ${artCardInner(d)}
     </button>`;
   }
@@ -568,7 +574,7 @@ function cardHTML(c, d, usable, sel, cost = d.cost) {
     <span class="card-top">${ico(d)}</span>
     <span class="card-name">${esc(d.name)}</span>
     <span class="card-stat">${n}${label ? `<small>${label}</small>` : ''}</span>
-    ${d.type === 'magic' ? `<span class="card-desc">${cost ? '쓰면 스킬로 배움' : '배운 스킬 · 공짜'}</span>` : d.desc ? `<span class="card-desc">${esc(d.desc)}</span>` : ''}
+    ${d.type === 'magic' ? `<span class="card-desc">${d.once ? '일회용' : '쓰면 스킬로 배움'}</span>` : d.desc ? `<span class="card-desc">${esc(d.desc)}</span>` : ''}
   </button>`;
 }
 
@@ -634,7 +640,7 @@ function logLine(e, v) {
     case 'drain': return line(`${N(e.p)} <span class="pill heal">+${e.v}</span> <span class="note">흡혈</span>`, 'sub');
     case 'heal': return line(`${C(e.card)} <span class="pill heal">+${e.v}</span>`);
     case 'mp': return line(`${C(e.card)} <span class="pill mp">MP +${e.v}</span>`);
-    case 'steal': return line(`<span>${N(e.to)}에게</span> ${C(e.card)} ${e.v ? '카드 1장 뺏음' : '뺏을 카드 없음'}`);
+    case 'steal': return line(`<span>${N(e.to)}에게</span> ${C(e.card)} ${e.v ? `카드 ${e.v}장 뺏음` : '뺏을 카드 없음'}`);
     case 'curse': return line(`<span>${N(e.to)}에게</span> ${C(e.card)} 카드 ${e.v}장 버리게 함`);
     case 'pray': return line('🙏 기도해서 카드 2장 받음');
     case 'quake': return line(`🌋 하늘의 분노 <span class="pill dmg">-${e.v}</span>`);
@@ -1059,9 +1065,21 @@ function scheduleEvent(e, v, t) {
     case 'drain': after(t, () => fxHeal(e.p, e.v)); return t + 200;
     case 'heal': after(t, () => fxHeal(e.p, e.v)); return t + 250;
     case 'mp': after(t, () => { Sfx.play('mana'); ring(e.p, '#9b6bff'); floatText(e.p, 'mana', `MP+${e.v}`); }); return t + 250;
-    case 'steal':
-      after(t, () => { Sfx.play('steal'); lunge(e.p, e.to); if (e.v) after(150, () => flyIcon(e.to, e.p, '🃏', 'magic')); });
-      return t + FLY_MS + 150;
+    case 'steal': {
+      const d = CARDS[e.card];
+      if (d.art) {
+        const who = e.p === me ? '내 카드!' : `${(v.players.find((q) => q.id === e.p) || {}).name}의 카드!`;
+        after(t, () => { Sfx.play('deal', { vol: 0.6 }); showcase(d, who); });
+        t += SHOWCASE_MS;
+      }
+      // 뺏은 장수만큼 카드가 한 장씩 날아옴
+      after(t, () => {
+        Sfx.play('steal'); lunge(e.p, e.to);
+        for (let i = 0; i < e.v; i++) after(150 + i * 180, () => flyIcon(e.to, e.p, '🃏', 'magic'));
+        if (e.v) after(150 + e.v * 180, () => floatText(e.p, 'mana', `카드 +${e.v}`));
+      });
+      return t + FLY_MS + 150 + Math.max(0, e.v - 1) * 180;
+    }
     case 'curse':
       after(t, () => { Sfx.play('curse'); flyIcon(e.p, e.to, '💀', 'magic'); });
       after(t + FLY_MS, () => { flash(e.to, '#9b6bff'); floatText(e.to, 'mana', `카드 -${e.v}`); });
@@ -1238,7 +1256,7 @@ const DEX_GROUPS = [
   { key: 'armor', label: '🛡️ 방어', test: (d) => d.type === 'armor' && !isDual(d), note: '공격받을 때 여러 장 겹쳐서 막아요. 방어 숫자를 더한 만큼 피해가 줄어요.' },
   { key: 'dual', label: '⚔️🛡️ 공격/방어', test: (d) => isDual(d), note: '공격력과 방어력이 둘 다 있는 카드. 내 차례엔 공격으로, 공격받을 때는 방어로 쓸 수 있어요.' },
   { key: 'item', label: '🍎 아이템', test: (d) => d.type === 'item', note: '내 차례에 써서 체력이나 MP를 채워요.' },
-  { key: 'magic', label: '✨ 특수스킬', test: (d) => d.type === 'magic', note: 'MP를 써요. 카드로 한 번 쓰면 스킬로 배워서, 그 뒤로는 카드 없이 MP만 있으면 계속 쓸 수 있어요. 배운 스킬의 카드를 또 뽑으면 MP 없이 공짜로 써요.' },
+  { key: 'magic', label: '✨ 특수스킬', test: (d) => d.type === 'magic', note: 'MP를 써요. 카드로 한 번 쓰면 스킬로 배워서, 그 뒤로는 카드 없이 MP만 있으면 계속 쓸 수 있어요. 처음 카드로 쓸 때도 MP가 들고, 이미 배운 스킬의 카드는 더 이상 내 손에 들어오지 않아요.' },
 ];
 let dexTab = 'all';
 
@@ -1251,7 +1269,9 @@ function dexStats(d) {
   if (d.heal) s.push(`<span class="ds heal">회복 ${d.heal}</span>`);
   if (d.mp) s.push(`<span class="ds mp">MP +${d.mp}</span>`);
   if (d.cost) s.push(`<span class="ds mp">MP ${d.cost} 소모</span>`);
+  if (d.once) s.push('<span class="ds warn">일회용 · 스킬로 안 남음</span>');
   if (d.effect === 'all') s.push('<span class="ds">전체 공격</span>');
+  if (d.effect === 'steal') s.push(`<span class="ds">상대 카드 ${d.steal || 1}장 뺏기</span>`);
   if (d.allTargets) s.push(`<span class="ds">전체 공격${d.chance != null && d.chance < 1 ? ` · 한 명당 ${Math.round(d.chance * 100)}% 확률` : ''}</span>`);
   if (d.unblockable) s.push('<span class="ds warn">일반 방어 불가</span>');
   if (d.element) s.push(`<span class="ds el" style="--el:${ELEMENTS[d.element].color}">${elLabel(d.element)} 속성</span>`);
