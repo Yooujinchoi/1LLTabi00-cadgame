@@ -284,6 +284,12 @@
     } else if (def.heal) {
       const h = heal(s, p, def.heal);
       log(s, { k: 'heal', ...base, v: h });
+      // 체력과 MP를 같이 채우는 아이템 (만년 수프 등)
+      if (def.mp) {
+        const before = p.mp;
+        p.mp = Math.min(RULES.maxMp, p.mp + def.mp);
+        log(s, { k: 'mp', ...base, v: p.mp - before });
+      }
     } else if (def.mp) {
       const before = p.mp;
       p.mp = Math.min(RULES.maxMp, p.mp + def.mp);

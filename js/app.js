@@ -528,7 +528,10 @@ function elLabel(key) {
 function cardStat(d) {
   if (d.type === 'weapon') return [d.atk, '공격'];
   if (d.type === 'armor') return d.special === 'evade' ? ['회피', ''] : d.special === 'reflect' ? ['반사', ''] : [d.def, '방어'];
-  if (d.type === 'item') return d.heal ? ['+' + d.heal, '회복'] : ['+' + d.mp, 'MP'];
+  if (d.type === 'item') {
+    if (d.heal && d.mp) return ['+' + d.heal, '체력·MP'];
+    return d.heal ? ['+' + d.heal, '회복'] : ['+' + d.mp, 'MP'];
+  }
   switch (d.effect) {
     case 'attack': return [d.atk, '공격'];
     case 'all': return [d.atk, '전체'];

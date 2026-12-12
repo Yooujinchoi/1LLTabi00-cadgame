@@ -51,6 +51,10 @@ window.CARDS = {
     type: 'item', name: '여신의 눈물', icon: '💧', img: 'cards/tear.png', mp: 10, count: 8,
     info: '여신이 흘린 푸른 눈물. MP를 10 회복해요.',
   },
+  soup: {
+    type: 'item', name: '만년 수프', icon: '🍲', img: 'cards/soup.webp', heal: 20, mp: 20, count: 2,
+    info: '만 년 동안 끓인 수프. 체력과 MP를 20씩 회복해요.',
+  },
 
   // ✨ 특수스킬 — MP를 소모. 카드로 한 번 쓰면 스킬로 배워서, 그 뒤로는 카드 없이 MP만 있으면 계속 사용
   ipnaemsae: {
