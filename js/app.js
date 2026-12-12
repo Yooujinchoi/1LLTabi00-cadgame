@@ -500,6 +500,10 @@ function elBadge(d) {
   const el = d.element && ELEMENTS[d.element];
   return el ? `<span class="el-badge" style="--el:${el.color}" title="${el.name} 속성">${el.icon}</span>` : '';
 }
+// 카드 아이콘: 그림(img)이 있으면 그림, 없으면 이모지
+function ico(d) {
+  return d.img ? `<img class="ico" src="${esc(d.img)}" alt="">` : d.icon;
+}
 function elLabel(key) {
   const el = key && ELEMENTS[key];
   return el ? `${el.icon}${el.name}` : '';
@@ -543,7 +547,7 @@ function cardHTML(c, d, usable, sel, cost = d.cost) {
   return `<button type="button" class="card t-${d.type}${elCls}${sel ? ' sel' : ''}" data-uid="${esc(c.uid)}" aria-disabled="${!usable}" aria-pressed="${sel}">
     ${elBadge(d)}
     ${d.cost ? (cost ? `<span class="cost" title="MP ${cost}">${cost}</span>` : '<span class="cost free" title="이미 배운 스킬이라 공짜">0</span>') : ''}
-    <span class="card-top">${d.icon}</span>
+    <span class="card-top">${ico(d)}</span>
     <span class="card-name">${esc(d.name)}</span>
     <span class="card-stat">${n}${label ? `<small>${label}</small>` : ''}</span>
     ${d.type === 'magic' ? `<span class="card-desc">${cost ? '쓰면 스킬로 배움' : '배운 스킬 · 공짜'}</span>` : d.desc ? `<span class="card-desc">${esc(d.desc)}</span>` : ''}
@@ -570,7 +574,7 @@ function seatHTML(p, x, targeting, extra = '') {
     <div class="seat-name">${name}${p.isBot && !prof.isBot ? ' 📴' : ''}</div>
     <div class="hp${p.hp <= 10 ? ' low' : ''}"><span class="hp-num">${p.hp}</span><div class="hp-bar"><i style="width:${hpPct}%"></i></div></div>
     <div class="mp-row"><span class="mp-num">${p.mp}</span><div class="mp-bar"><i style="width:${mpPct}%"></i></div></div>
-    <div class="seat-meta"><span>카드 ${p.handCount}</span>${skills.length ? `<span class="sk-icons" title="배운 스킬: ${skills.map((id) => esc(CARDS[id].name)).join(', ')}">${skills.map((id) => CARDS[id].icon).join('')}</span>` : ''}</div>`;
+    <div class="seat-meta"><span>카드 ${p.handCount}</span>${skills.length ? `<span class="sk-icons" title="배운 스킬: ${skills.map((id) => esc(CARDS[id].name)).join(', ')}">${skills.map((id) => ico(CARDS[id])).join('')}</span>` : ''}</div>`;
   return `<div class="${cls.join(' ')}" data-pid="${esc(p.id)}"${targeting && p.alive && p.id !== App.myId ? ' role="button" tabindex="0"' : ''}>
     ${tape ? `<span class="tape">${tape}</span>` : ''}
     ${sayHTML(p.id)}
@@ -591,11 +595,11 @@ function logLine(e, v) {
   const N = (id) => `<b class="who${id === App.myId ? ' me' : ''}">${nameOf(v, id)}</b>`;
   const C = (id, n) => {
     const d = CARDS[id];
-    return d ? `<span class="chip t-${d.type}">${d.icon} ${esc(d.name)}${n != null ? ` <em>${n}</em>` : ''}${d.element ? ` ${ELEMENTS[d.element].icon}` : ''}</span>` : '';
+    return d ? `<span class="chip t-${d.type}">${ico(d)} ${esc(d.name)}${n != null ? ` <em>${n}</em>` : ''}${d.element ? ` ${ELEMENTS[d.element].icon}` : ''}</span>` : '';
   };
   const used = (cards, def) => {
     if (!cards || !cards.length) return '';
-    const names = cards.map((id) => CARDS[id].icon + ' ' + esc(CARDS[id].name)).join(' + ');
+    const names = cards.map((id) => ico(CARDS[id]) + ' ' + esc(CARDS[id].name)).join(' + ');
     return `<span class="note">${names}${def ? ` (방어 ${def})` : ''}</span>`;
   };
   const line = (html, cls = '') => `<div class="ll ${cls}">${e.skill ? '<span class="pill sk">스킬</span> ' : ''}${html}</div>`;
@@ -691,19 +695,19 @@ function renderGame() {
       return t + (c ? CARDS[c.id].def || 0 : 0);
     }, 0);
     mood = 'alert';
-    prompt = `${nameOf(v, a.from)}의 ${d.icon} ${esc(d.name)} 공격! 공격력 ${a.atk}` +
+    prompt = `${nameOf(v, a.from)}의 ${ico(d)} ${esc(d.name)} 공격! 공격력 ${a.atk}` +
       `<span class="sub">${a.element ? `${elLabel(a.element)} 속성이라 ${ELEMENTS[a.element].name} 속성 카드로만 막을 수 있어요. ` : ''}${a.unblockable ? '일반 방어로는 못 막아요. ' : ''}` +
       (sum ? `방어 ${sum}, 받을 피해 ${Math.max(0, a.atk - sum)}` : '막을 카드를 골라요') + '</span>';
     acts = (App.defSel.size ? '<button data-act="defend" class="btn btn-sky">이걸로 막기</button>' : '') +
       '<button data-act="take" class="btn btn-pink">그냥 맞기</button>';
   } else if (v.phase === 'defend') {
     const a = x.atk;
-    prompt = `${nameOf(v, a.from)} → ${nameOf(v, a.to)} ${CARDS[a.card].icon} 공격력 ${a.atk}<span class="sub">${nameOf(v, a.to)}이(가) 막을 카드를 고르는 중</span>`;
+    prompt = `${nameOf(v, a.from)} → ${nameOf(v, a.to)} ${ico(CARDS[a.card])} 공격력 ${a.atk}<span class="sub">${nameOf(v, a.to)}이(가) 막을 카드를 고르는 중</span>`;
   } else if (x.myTurn) {
     mood = 'mine';
     const tag = selSkill ? ` <small class="sk-tag">스킬 · MP ${selDef.cost}</small>` : '';
-    if (targeting) prompt = `${selDef.icon} ${esc(selDef.name)}${tag}<span class="sub">누구에게 쓸지 위에서 골라요</span>`;
-    else if (selDef) prompt = `${selDef.icon} ${esc(selDef.name)}${tag}<span class="sub">사용할까요?</span>`;
+    if (targeting) prompt = `${ico(selDef)} ${esc(selDef.name)}${tag}<span class="sub">누구에게 쓸지 위에서 골라요</span>`;
+    else if (selDef) prompt = `${ico(selDef)} ${esc(selDef.name)}${tag}<span class="sub">사용할까요?</span>`;
     else prompt = '내 차례!<span class="sub">카드나 스킬을 고르거나, 기도해서 카드를 받아요</span>';
     if (selDef && !targeting) acts += '<button data-act="use" class="btn btn-sun">사용하기</button>';
     if (selDef) acts += '<button data-act="cancel" class="btn">취소</button>';
@@ -724,7 +728,7 @@ function renderGame() {
       const ok = x.myTurn && me.mp >= d.cost;
       const sel = App.sel === 'sk:' + id;
       return `<button type="button" class="skill${sel ? ' sel' : ''}" data-skill="${esc(id)}" aria-disabled="${!ok}" aria-pressed="${sel}" title="${esc(d.name)} · MP ${d.cost}">
-        <span class="sk-icon">${d.icon}</span><span class="sk-name">${esc(d.name)}</span><span class="sk-cost">${d.cost}</span>
+        <span class="sk-icon">${ico(d)}</span><span class="sk-name">${esc(d.name)}</span><span class="sk-cost">${d.cost}</span>
       </button>`;
     }).join('')
     : '<span class="sk-hint">✨ 마법 카드를 한 번 쓰면 여기 스킬로 남아서, MP만 있으면 계속 쓸 수 있어요</span>';
@@ -989,7 +993,7 @@ function scheduleEvent(e, v, t) {
         Sfx.play('throw');
         Sfx.play(d.type === 'magic' ? 'zap' : 'swing', {}, 0.12);
         lunge(e.p, e.to);
-        flyIcon(e.p, e.to, d.icon, d.type, d.art);
+        flyIcon(e.p, e.to, ico(d), d.type, d.art);
       });
       if (e.to === me) after(t + FLY_MS, () => { Sfx.play('alarm'); bubbleBounce(); });
       return t + FLY_MS + 40;
@@ -998,7 +1002,7 @@ function scheduleEvent(e, v, t) {
       const d = CARDS[e.card];
       after(t, () => {
         Sfx.play('zap');
-        v.players.forEach((p) => { if (p.id !== e.p && p.alive) flyIcon(e.p, p.id, d.icon, d.type); });
+        v.players.forEach((p) => { if (p.id !== e.p && p.alive) flyIcon(e.p, p.id, ico(d), d.type); });
         screenShake(4);
       });
       if (e.p !== me && alive(me)) after(t + FLY_MS, () => { Sfx.play('alarm'); bubbleBounce(); });
@@ -1225,7 +1229,7 @@ function renderDex() {
         ${items.map(([id, d]) => `<article class="dex-item">
           ${d.art
             ? `<div class="dex-pic art" style="background-image:url('${esc(d.art)}')"></div>`
-            : `<div class="dex-pic t-${d.type}">${d.icon}</div>`}
+            : `<div class="dex-pic t-${d.type}">${ico(d)}</div>`}
           <div class="dex-body">
             <b>${esc(d.name)}</b>
             <div class="dex-stats">${dexStats(d)}</div>

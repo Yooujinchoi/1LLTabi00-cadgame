@@ -383,6 +383,11 @@ input::placeholder { color: #8f8aa6; }
   .dex-box { height: 90vh; border-radius: 16px 16px 0 0; border-bottom: 0; }
 }
 
+/* 그림 아이콘 (이모지 대신) */
+.ico { width: 1.25em; height: 1.25em; object-fit: contain; vertical-align: -0.25em; display: inline-block; }
+.card-top .ico, .dex-pic .ico { width: 1.6em; height: 1.6em; }
+.fly-card .ico { width: 1.4em; height: 1.4em; }
+
 /* ---------- 버전 ---------- */
 .ver-btn {
   margin-top: 14px;
