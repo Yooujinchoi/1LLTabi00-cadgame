@@ -10,6 +10,7 @@
    새 속성을 추가하려면 여기에 한 줄 넣고, 카드에 element: '키' 를 붙이면 됩니다. */
 window.ELEMENTS = {
   dark: { name: '어둠', icon: '🌑', color: '#6b3fa0' },
+  water: { name: '물', icon: '💧', color: '#2f8fe0' },
 };
 
 window.CARDS = {
@@ -26,6 +27,15 @@ window.CARDS = {
   longsword: {
     type: 'weapon', name: '롱소드', icon: '🗡️', img: 'cards/longsword.png', atk: 3, count: 10,
     info: '기본에 충실한 긴 칼. 상대 하나를 공격 3으로 베어요.',
+  },
+  bfsword: {
+    type: 'weapon', name: 'BF대검', icon: '🗡️', img: 'cards/bfsword.png', atk: 17, count: 3,
+    info: '황금 장식이 박힌 커다란 대검. 상대 하나를 공격 17로 베어요.',
+  },
+  sangyeop: {
+    type: 'weapon', name: '가버린용상엽', icon: '🌊', art: 'cards/sangyeop.webp',
+    atk: 8, element: 'water', allTargets: true, chance: 0.5, count: 2,
+    info: '행복하게 가 버린 용상엽. 나를 뺀 모두에게 물 속성 공격 8을 날리는데, 한 명씩 따로 50% 확률로만 맞아요. 물 속성이라 물 속성 카드나 전속성 방어 카드로만 막을 수 있어요.',
   },
   infinity: {
     type: 'weapon', name: '무한의 대검', icon: '⚔️', img: 'cards/infinity.png', atk: 30, count: 1,

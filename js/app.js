@@ -626,6 +626,7 @@ function logLine(e, v) {
     case 'learn': return line(`📖 ${C(e.card)} 스킬을 배웠어요 <span class="note">이제 MP만 있으면 계속 쓸 수 있어요</span>`, 'sub');
     case 'attack': return line(`<span>${N(e.to)}에게</span> ${C(e.card, e.v)}`);
     case 'attackAll': return line(`모두에게 ${C(e.card, e.v)}`);
+    case 'miss': return line(`${N(e.p)} <span class="pill def">빗나감</span>`, 'sub');
     case 'hit': return line(`${N(e.p)} <span class="pill dmg">-${e.v}</span> ${used(e.cards, e.def)}`, 'sub');
     case 'block': return line(`${N(e.p)} <span class="pill def">다 막음</span> ${used(e.cards, e.def)}`, 'sub');
     case 'evade': return line(`${N(e.p)} <span class="pill def">회피</span> ${used(e.cards)}`, 'sub');
@@ -953,6 +954,21 @@ function fxBlock(id) {
   if (el && moving()) el.animate([{ scale: '1' }, { scale: '.94' }, { scale: '1.03' }, { scale: '1' }], { duration: 300 });
 }
 
+// 전체 공격이 빗나갔을 때: 몸을 살짝 피하면서 "빗나감!"
+function fxMiss(id) {
+  Sfx.play('evade');
+  floatText(id, 'miss', '빗나감!');
+  ring(id, '#7fd6ff');
+  const el = seatEl(id);
+  if (el && moving()) {
+    el.animate([
+      { translate: '0 0', rotate: '0deg', opacity: 1 },
+      { translate: '-22px -4px', rotate: '-6deg', opacity: 0.45, offset: 0.35 },
+      { translate: '-22px -4px', rotate: '-6deg', opacity: 0.45, offset: 0.55 },
+      { translate: '0 0', rotate: '0deg', opacity: 1 },
+    ], { duration: 560, easing: 'ease-in-out' });
+  }
+}
 function fxEvade(id) {
   Sfx.play('evade');
   floatText(id, 'miss', '회피!');
@@ -1018,14 +1034,21 @@ function scheduleEvent(e, v, t) {
     }
     case 'attackAll': {
       const d = CARDS[e.card];
+      if (d.art) {
+        const who = e.p === me ? '내 카드!' : `${(v.players.find((q) => q.id === e.p) || {}).name}의 카드!`;
+        after(t, () => { Sfx.play('deal', { vol: 0.6 }); showcase(d, who); });
+        t += SHOWCASE_MS;
+      }
       after(t, () => {
         Sfx.play('zap');
-        v.players.forEach((p) => { if (p.id !== e.p && p.alive) flyIcon(e.p, p.id, ico(d), d.type); });
+        v.players.forEach((p) => { if (p.id !== e.p && p.alive) flyIcon(e.p, p.id, ico(d), d.type, d.art); });
         screenShake(4);
       });
       if (e.p !== me && alive(me)) after(t + FLY_MS, () => { Sfx.play('alarm'); bubbleBounce(); });
       return t + FLY_MS + 40;
     }
+    // 빗나감은 한 명씩 차례로 (다음 사람은 앞사람 연출이 끝난 뒤)
+    case 'miss': after(t, () => fxMiss(e.p)); return t + 700;
     case 'hit': after(t, () => fxHit(e.p, e.v)); return t + 300;
     case 'block': after(t, () => fxBlock(e.p)); return t + 300;
     case 'evade': after(t, () => fxEvade(e.p)); return t + 300;
@@ -1229,6 +1252,7 @@ function dexStats(d) {
   if (d.mp) s.push(`<span class="ds mp">MP +${d.mp}</span>`);
   if (d.cost) s.push(`<span class="ds mp">MP ${d.cost} 소모</span>`);
   if (d.effect === 'all') s.push('<span class="ds">전체 공격</span>');
+  if (d.allTargets) s.push(`<span class="ds">전체 공격${d.chance != null && d.chance < 1 ? ` · 한 명당 ${Math.round(d.chance * 100)}% 확률` : ''}</span>`);
   if (d.unblockable) s.push('<span class="ds warn">일반 방어 불가</span>');
   if (d.element) s.push(`<span class="ds el" style="--el:${ELEMENTS[d.element].color}">${elLabel(d.element)} 속성</span>`);
   if (d.allElements) s.push('<span class="ds el" style="--el:#e0569a">🌈 전속성 방어</span>');

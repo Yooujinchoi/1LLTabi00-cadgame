@@ -67,6 +67,7 @@
     return def.type === 'weapon' || (def.type === 'armor' && (def.atk || 0) > 0);
   }
   function needsTarget(def) {
+    if (def.allTargets) return false; // 전체 공격 카드는 대상 안 고름
     return isWeaponLike(def) ||
       (def.type === 'magic' && ['attack', 'drain', 'steal', 'discard'].includes(def.effect));
   }
@@ -273,7 +274,19 @@
     const base = { p: p.id, card: cardId, to: target ? target.id : undefined };
     if (skill) base.skill = true;
 
-    if (isWeaponLike(def) || def.effect === 'attack' || def.effect === 'drain') {
+    if (def.allTargets) {
+      // 전체 공격: 다른 사람마다 따로 확률(chance)을 굴려서 맞은 사람만 공격받음
+      log(s, { k: 'attackAll', ...base, v: def.atk });
+      const chance = def.chance == null ? 1 : def.chance;
+      s.players.forEach((o) => {
+        if (!o.alive || o.id === p.id) return;
+        if (Math.random() < chance) {
+          s.pending.push({ from: p.id, to: o.id, atk: def.atk, card: cardId, element: def.element || null });
+        } else {
+          log(s, { k: 'miss', p: o.id, from: p.id, card: cardId });
+        }
+      });
+    } else if (isWeaponLike(def) || def.effect === 'attack' || def.effect === 'drain') {
       log(s, { k: 'attack', ...base, v: def.atk });
       s.pending.push({
         from: p.id, to: target.id, atk: def.atk, card: cardId,
