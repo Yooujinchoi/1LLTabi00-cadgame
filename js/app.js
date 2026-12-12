@@ -208,6 +208,10 @@ function hostOnMsg(conn, m) {
   if (!m || typeof m !== 'object') return;
   if (m.t === 'hello') {
     const reject = (reason) => { send(conn, { t: 'reject', reason }); setTimeout(() => conn.close(), 400); };
+    if (m.ver !== VERSION) {
+      // 규칙이 다른 버전끼리 섞이면 게임이 꼬이니 막음
+      return reject(`방장과 게임 버전이 달라요 (방장 v${VERSION} / 나 v${m.ver ? String(m.ver).slice(0, 12) : '옛날 버전'}). 둘 다 새로고침해 주세요`);
+    }
     if (App.started) return reject('이미 게임이 진행 중이에요');
     if (App.lobby.length >= MAX_PLAYERS && !profileOf(conn.peer)) return reject('방이 꽉 찼어요');
     App.conns.set(conn.peer, conn);
@@ -377,7 +381,7 @@ function clientJoin() {
     conn.on('open', () => {
       clearTimeout(timer);
       App.hostSeen = Date.now();
-      conn.send({ t: 'hello', name: App.name, avatar: App.avatar, num: App.account ? App.account.num : null });
+      conn.send({ t: 'hello', ver: VERSION, name: App.name, avatar: App.avatar, num: App.account ? App.account.num : null });
     });
     conn.on('data', clientOnMsg);
     conn.on('close', () => {
@@ -487,7 +491,7 @@ function ctx() {
 }
 
 function cardUsable(c, d, x) {
-  if (x.myTurn) return Engine.canUse(d, x.me);
+  if (x.myTurn) return Engine.canUse(d, x.me, c.id);
   if (x.myDefend) return !Engine.blockError(d, x.atk);
   return false;
 }
@@ -528,7 +532,7 @@ function artCardInner(d) {
     <span class="card-dual">${stats.join('')}</span>`;
 }
 
-function cardHTML(c, d, usable, sel) {
+function cardHTML(c, d, usable, sel, cost = d.cost) {
   const [n, label] = cardStat(d);
   const elCls = d.element ? ` el-${d.element}` : '';
   if (d.art) {
@@ -538,11 +542,11 @@ function cardHTML(c, d, usable, sel) {
   }
   return `<button type="button" class="card t-${d.type}${elCls}${sel ? ' sel' : ''}" data-uid="${esc(c.uid)}" aria-disabled="${!usable}" aria-pressed="${sel}">
     ${elBadge(d)}
-    ${d.cost ? `<span class="cost" title="MP ${d.cost}">${d.cost}</span>` : ''}
+    ${d.cost ? (cost ? `<span class="cost" title="MP ${cost}">${cost}</span>` : '<span class="cost free" title="이미 배운 스킬이라 공짜">0</span>') : ''}
     <span class="card-top">${d.icon}</span>
     <span class="card-name">${esc(d.name)}</span>
     <span class="card-stat">${n}${label ? `<small>${label}</small>` : ''}</span>
-    ${d.desc ? `<span class="card-desc">${esc(d.desc)}</span>` : ''}
+    ${d.type === 'magic' ? `<span class="card-desc">${cost ? '쓰면 스킬로 배움' : '배운 스킬 · 공짜'}</span>` : d.desc ? `<span class="card-desc">${esc(d.desc)}</span>` : ''}
   </button>`;
 }
 
@@ -559,11 +563,14 @@ function seatHTML(p, x, targeting, extra = '') {
   if (v.winner === p.id) cls.push('winner');
   const tape = isDef ? '막는 중' : isTurn ? '차례' : v.winner === p.id ? '우승' : '';
   const hpPct = Math.min(100, (p.hp / Engine.RULES.startHp) * 100);
+  const mpPct = Math.min(100, (p.mp / Engine.RULES.maxMp) * 100);
   const name = p.id === App.myId ? `${esc(p.name)} (나)` : esc(p.name);
+  const skills = (p.skills || []).filter((id) => CARDS[id]);
   const body = `
     <div class="seat-name">${name}${p.isBot && !prof.isBot ? ' 📴' : ''}</div>
     <div class="hp${p.hp <= 10 ? ' low' : ''}"><span class="hp-num">${p.hp}</span><div class="hp-bar"><i style="width:${hpPct}%"></i></div></div>
-    <div class="seat-meta"><span>MP ${p.mp}</span><span>카드 ${p.handCount}</span></div>`;
+    <div class="mp-row"><span class="mp-num">${p.mp}</span><div class="mp-bar"><i style="width:${mpPct}%"></i></div></div>
+    <div class="seat-meta"><span>카드 ${p.handCount}</span>${skills.length ? `<span class="sk-icons" title="배운 스킬: ${skills.map((id) => esc(CARDS[id].name)).join(', ')}">${skills.map((id) => CARDS[id].icon).join('')}</span>` : ''}</div>`;
   return `<div class="${cls.join(' ')}" data-pid="${esc(p.id)}"${targeting && p.alive && p.id !== App.myId ? ' role="button" tabindex="0"' : ''}>
     ${tape ? `<span class="tape">${tape}</span>` : ''}
     ${sayHTML(p.id)}
@@ -591,9 +598,10 @@ function logLine(e, v) {
     const names = cards.map((id) => CARDS[id].icon + ' ' + esc(CARDS[id].name)).join(' + ');
     return `<span class="note">${names}${def ? ` (방어 ${def})` : ''}</span>`;
   };
-  const line = (html, cls = '') => `<div class="ll ${cls}">${html}</div>`;
+  const line = (html, cls = '') => `<div class="ll ${cls}">${e.skill ? '<span class="pill sk">스킬</span> ' : ''}${html}</div>`;
   switch (e.k) {
     case 'start': return line('전투 시작!', 'big');
+    case 'learn': return line(`📖 ${C(e.card)} 스킬을 배웠어요 <span class="note">이제 MP만 있으면 계속 쓸 수 있어요</span>`, 'sub');
     case 'attack': return line(`<span>${N(e.to)}에게</span> ${C(e.card, e.v)}`);
     case 'attackAll': return line(`모두에게 ${C(e.card, e.v)}`);
     case 'hit': return line(`${N(e.p)} <span class="pill dmg">-${e.v}</span> ${used(e.cards, e.def)}`, 'sub');
@@ -649,9 +657,11 @@ function renderGame() {
     App.defSel.clear();
     App.lastSeq = v.seq;
   }
-  const selCard = App.sel && me ? me.hand.find((c) => c.uid === App.sel) : null;
-  if (!selCard) App.sel = null;
-  const selDef = selCard ? CARDS[selCard.id] : null;
+  // App.sel: 고른 카드 uid, 또는 스킬이면 'sk:스킬id'
+  const selSkill = App.sel && App.sel.startsWith('sk:') && me && (me.skills || []).includes(App.sel.slice(3)) ? App.sel.slice(3) : null;
+  const selCard = !selSkill && App.sel && me ? me.hand.find((c) => c.uid === App.sel) : null;
+  if (!selCard && !selSkill) App.sel = null;
+  const selDef = selCard ? CARDS[selCard.id] : selSkill ? CARDS[selSkill] : null;
   const targeting = x.myTurn && selDef && Engine.needsTarget(selDef);
 
   $('#turnInfo').innerHTML = `<span class="tag">${v.round}라운드</span><span class="tag">남은 덱 ${v.deckCount}</span>` +
@@ -691,9 +701,10 @@ function renderGame() {
     prompt = `${nameOf(v, a.from)} → ${nameOf(v, a.to)} ${CARDS[a.card].icon} 공격력 ${a.atk}<span class="sub">${nameOf(v, a.to)}이(가) 막을 카드를 고르는 중</span>`;
   } else if (x.myTurn) {
     mood = 'mine';
-    if (targeting) prompt = `${selDef.icon} ${esc(selDef.name)}<span class="sub">누구를 때릴지 위에서 골라요</span>`;
-    else if (selDef) prompt = `${selDef.icon} ${esc(selDef.name)}<span class="sub">사용할까요?</span>`;
-    else prompt = '내 차례!<span class="sub">카드를 고르거나 기도해서 카드를 받아요</span>';
+    const tag = selSkill ? ` <small class="sk-tag">스킬 · MP ${selDef.cost}</small>` : '';
+    if (targeting) prompt = `${selDef.icon} ${esc(selDef.name)}${tag}<span class="sub">누구에게 쓸지 위에서 골라요</span>`;
+    else if (selDef) prompt = `${selDef.icon} ${esc(selDef.name)}${tag}<span class="sub">사용할까요?</span>`;
+    else prompt = '내 차례!<span class="sub">카드나 스킬을 고르거나, 기도해서 카드를 받아요</span>';
     if (selDef && !targeting) acts += '<button data-act="use" class="btn btn-sun">사용하기</button>';
     if (selDef) acts += '<button data-act="cancel" class="btn">취소</button>';
     acts += '<button data-act="pray" class="btn">🙏 기도하기</button>';
@@ -705,12 +716,25 @@ function renderGame() {
   bubble.innerHTML = prompt;
   $('#actions').innerHTML = acts;
 
+  // 배운 특수스킬
+  const mySkills = me ? (me.skills || []).filter((id) => CARDS[id]) : [];
+  $('#skills').innerHTML = !me || !me.alive || v.phase === 'over' ? '' : mySkills.length
+    ? `<span class="sk-label">내 스킬</span>` + mySkills.map((id) => {
+      const d = CARDS[id];
+      const ok = x.myTurn && me.mp >= d.cost;
+      const sel = App.sel === 'sk:' + id;
+      return `<button type="button" class="skill${sel ? ' sel' : ''}" data-skill="${esc(id)}" aria-disabled="${!ok}" aria-pressed="${sel}" title="${esc(d.name)} · MP ${d.cost}">
+        <span class="sk-icon">${d.icon}</span><span class="sk-name">${esc(d.name)}</span><span class="sk-cost">${d.cost}</span>
+      </button>`;
+    }).join('')
+    : '<span class="sk-hint">✨ 마법 카드를 한 번 쓰면 여기 스킬로 남아서, MP만 있으면 계속 쓸 수 있어요</span>';
+
   // 손패
   const hand = me ? me.hand : [];
   $('#hand').innerHTML = hand.length
     ? hand.map((c) => {
       const d = CARDS[c.id];
-      return cardHTML(c, d, cardUsable(c, d, x), App.sel === c.uid || App.defSel.has(c.uid));
+      return cardHTML(c, d, cardUsable(c, d, x), App.sel === c.uid || App.defSel.has(c.uid), Engine.cardCost(d, me, c.id));
     }).join('')
     : `<div class="empty-hand">${me && me.alive ? '손에 카드가 없어요. 기도해서 받아요' : ''}</div>`;
 
@@ -1003,6 +1027,7 @@ function scheduleEvent(e, v, t) {
     case 'win': after(t, () => { Sfx.play(e.p === me ? 'win' : 'lose'); bubbleBounce(); }); return t;
     case 'draw': after(t, () => Sfx.play('lose')); return t;
     case 'start': after(t, () => Sfx.play('deal')); return t + 300;
+    case 'learn': after(t, () => { Sfx.play('mana'); ring(e.p, '#9b6bff'); floatText(e.p, 'mana', '스킬 습득!'); }); return t + 300;
     case 'turn': if (e.p === me) after(t, () => { Sfx.play('myTurn'); bubbleBounce(); }); return t;
     case 'leave': after(t, () => Sfx.play('tap')); return t;
   }
@@ -1157,6 +1182,112 @@ function initVolume() {
   updateVolUI();
 }
 
+/* =========================================================
+   카드 도감
+   ========================================================= */
+const DEX_GROUPS = [
+  { key: 'all', label: '전체' },
+  { key: 'weapon', label: '⚔️ 공격', test: (d) => d.type === 'weapon', note: '내 차례에 상대 하나를 골라 공격해요. 방어 숫자도 있는 카드는 공격받을 때 방어로도 쓸 수 있어요.' },
+  { key: 'armor', label: '🛡️ 방어', test: (d) => d.type === 'armor', note: '공격받을 때 여러 장 겹쳐서 막아요. 방어 숫자를 더한 만큼 피해가 줄어요.' },
+  { key: 'item', label: '🍎 아이템', test: (d) => d.type === 'item', note: '내 차례에 써서 체력이나 MP를 채워요.' },
+  { key: 'magic', label: '✨ 특수스킬', test: (d) => d.type === 'magic', note: 'MP를 써요. 카드로 한 번 쓰면 스킬로 배워서, 그 뒤로는 카드 없이 MP만 있으면 계속 쓸 수 있어요. 배운 스킬의 카드를 또 뽑으면 MP 없이 공짜로 써요.' },
+];
+let dexTab = 'all';
+
+function dexStats(d) {
+  const s = [];
+  if (d.atk) s.push(`<span class="ds atk">공격 ${d.atk}</span>`);
+  if (d.def) s.push(`<span class="ds def">방어 ${d.def}</span>`);
+  if (d.special === 'evade') s.push('<span class="ds def">완전 회피</span>');
+  if (d.special === 'reflect') s.push('<span class="ds def">반사</span>');
+  if (d.heal) s.push(`<span class="ds heal">회복 ${d.heal}</span>`);
+  if (d.mp) s.push(`<span class="ds mp">MP +${d.mp}</span>`);
+  if (d.cost) s.push(`<span class="ds mp">MP ${d.cost} 소모</span>`);
+  if (d.effect === 'all') s.push('<span class="ds">전체 공격</span>');
+  if (d.unblockable) s.push('<span class="ds warn">일반 방어 불가</span>');
+  if (d.element) s.push(`<span class="ds el" style="--el:${ELEMENTS[d.element].color}">${elLabel(d.element)} 속성</span>`);
+  s.push(`<span class="ds cnt">덱에 ${d.count}장</span>`);
+  return s.join('');
+}
+
+function renderDex() {
+  $('#dexTabs').innerHTML = DEX_GROUPS.map((g) =>
+    `<button type="button" role="tab" data-dex="${g.key}" aria-selected="${dexTab === g.key}">${g.label}</button>`).join('');
+  const groups = DEX_GROUPS.filter((g) => g.test && (dexTab === 'all' || dexTab === g.key));
+  const total = Object.values(CARDS).reduce((t, d) => t + d.count, 0);
+  $('#dexList').innerHTML = (dexTab === 'all' ? `<p class="dex-total">카드 ${Object.keys(CARDS).length}종류 · 덱 전체 ${total}장</p>` : '') +
+    groups.map((g) => {
+      const items = Object.entries(CARDS).filter(([, d]) => g.test(d));
+      if (!items.length) return '';
+      return `<section class="dex-group">
+        <h3>${g.label} <small>${items.length}종류</small></h3>
+        <p class="dex-note">${g.note}</p>
+        ${items.map(([id, d]) => `<article class="dex-item">
+          ${d.art
+            ? `<div class="dex-pic art" style="background-image:url('${esc(d.art)}')"></div>`
+            : `<div class="dex-pic t-${d.type}">${d.icon}</div>`}
+          <div class="dex-body">
+            <b>${esc(d.name)}</b>
+            <div class="dex-stats">${dexStats(d)}</div>
+            <p>${esc(d.info || d.desc || '')}</p>
+          </div>
+        </article>`).join('')}
+      </section>`;
+    }).join('');
+}
+
+function openDex() {
+  Sfx.play('tap');
+  renderDex();
+  $('#dex').classList.remove('hidden');
+  $('#dexList').scrollTop = 0;
+  $('#dexClose').focus();
+}
+function closeDex() { $('#dex').classList.add('hidden'); }
+
+function initDex() {
+  $('#btnDex').onclick = openDex;
+  $('#btnDexGame').onclick = openDex;
+  $('#dexClose').onclick = closeDex;
+  $('#dex').addEventListener('click', (e) => { if (e.target.id === 'dex') closeDex(); });
+  $('#dexTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-dex]');
+    if (!b) return;
+    dexTab = b.dataset.dex;
+    renderDex();
+    $('#dexList').scrollTop = 0;
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#dex').classList.contains('hidden')) closeDex(); });
+}
+
+/* =========================================================
+   버전 / 업데이트 내역
+   ========================================================= */
+const VERSION = window.GAME_VERSION || '0.0.0';
+function renderNotes() {
+  $('#notesList').innerHTML = (window.CHANGELOG || []).map((n, i) => `
+    <section class="note-ver${i === 0 ? ' latest' : ''}">
+      <h3>v${esc(n.v)} ${i === 0 ? '<em>지금 버전</em>' : ''}<small>${esc(n.date || '')}</small></h3>
+      <ul>${n.items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+    </section>`).join('');
+}
+function openNotes() {
+  Sfx.play('tap');
+  renderNotes();
+  $('#notes').classList.remove('hidden');
+  $('#notesClose').focus();
+}
+function closeNotes() { $('#notes').classList.add('hidden'); }
+function initVersion() {
+  document.querySelectorAll('[data-notes]').forEach((b) => {
+    b.innerHTML = `v${esc(VERSION)} <span>업데이트 내역</span>`;
+    b.onclick = openNotes;
+  });
+  $('#notesClose').onclick = closeNotes;
+  $('#notes').addEventListener('click', (e) => { if (e.target.id === 'notes') closeNotes(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#notes').classList.contains('hidden')) closeNotes(); });
+}
+
 /* ---------- 입력 ---------- */
 function onCardClick(uid) {
   const x = ctx();
@@ -1167,7 +1298,7 @@ function onCardClick(uid) {
   if (!cardUsable(c, d, x)) {
     if (x.myDefend) toast(Engine.blockError(d, x.atk));
     else if (x.myTurn && d.type === 'armor') toast('방어 카드는 공격받을 때 써요');
-    else if (x.myTurn && d.type === 'magic') toast(`MP가 부족해요 (필요: ${d.cost})`);
+    else if (x.myTurn && d.type === 'magic') toast(`MP가 부족해요 (필요: ${Engine.cardCost(d, x.me, c.id)})`);
     return;
   }
   if (x.myTurn) App.sel = App.sel === uid ? null : uid;
@@ -1176,11 +1307,29 @@ function onCardClick(uid) {
   renderGame();
 }
 
+function onSkillClick(id) {
+  const x = ctx();
+  if (!x || !x.me || !(x.me.skills || []).includes(id)) return;
+  const d = CARDS[id];
+  if (!x.myTurn) return toast('스킬은 내 차례에 쓸 수 있어요');
+  if (x.me.mp < d.cost) return toast(`MP가 부족해요 (필요: ${d.cost}, 지금: ${x.me.mp})`);
+  App.sel = App.sel === 'sk:' + id ? null : 'sk:' + id;
+  Sfx.play('select');
+  renderGame();
+}
+
+// 고른 카드나 스킬을 (대상에게) 쓰기
+function useSelected(target) {
+  if (!App.sel) return;
+  if (App.sel.startsWith('sk:')) sendAction({ type: 'skill', id: App.sel.slice(3), target });
+  else sendAction({ type: 'play', uid: App.sel, target });
+}
+
 function onAct(act) {
   Sfx.play('tap');
   switch (act) {
     case 'pray': return sendAction({ type: 'pray' });
-    case 'use': return sendAction({ type: 'play', uid: App.sel });
+    case 'use': return useSelected();
     case 'cancel': App.sel = null; return renderGame();
     case 'defend': return sendAction({ type: 'defend', uids: [...App.defSel] });
     case 'take': return sendAction({ type: 'defend', uids: [] });
@@ -1427,6 +1576,8 @@ function init() {
   $('#btnQuit').onclick = () => { if (confirm('게임에서 나갈까요?')) leave(); };
   initVolume();
   initChat();
+  initDex();
+  initVersion();
   $('#nameInput').addEventListener('change', () => { if ($('#nameInput').value.trim()) requireName(); });
 
   $('#playerList').addEventListener('click', (e) => {
@@ -1435,14 +1586,18 @@ function init() {
   });
   $('#opponents').addEventListener('click', (e) => {
     const seat = e.target.closest('.seat.targetable');
-    if (seat && App.sel) sendAction({ type: 'play', uid: App.sel, target: seat.dataset.pid });
+    if (seat && App.sel) useSelected(seat.dataset.pid);
   });
   $('#opponents').addEventListener('keydown', (e) => {
     const seat = e.target.closest('.seat.targetable');
     if (seat && App.sel && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
-      sendAction({ type: 'play', uid: App.sel, target: seat.dataset.pid });
+      useSelected(seat.dataset.pid);
     }
+  });
+  $('#skills').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-skill]');
+    if (b) onSkillClick(b.dataset.skill);
   });
   $('#hand').addEventListener('click', (e) => {
     const c = e.target.closest('.card');

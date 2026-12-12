@@ -24,6 +24,7 @@
 | `js/cards.js` | 카드 목록 — 숫자만 바꿔서 밸런스 조절 |
 | `js/engine.js` | 게임 규칙 + 봇 AI (방장 기기에서 계산) |
 | `js/app.js` | 화면, 방 만들기/입장, 네트워크 |
+| `js/version.js` | 게임 버전 + 업데이트 내역 (업데이트할 때 여기 버전과 `index.html`의 `?v=` 숫자를 같이 올리기) |
 | `js/sound.js` | 효과음 재생 |
 | `js/firebase-config.js` | Firebase 설정값 (공개돼도 되는 값) |
 | `js/account.js` | 로그인(구글·아이디), 고유번호 발급, 관리자 기능 |

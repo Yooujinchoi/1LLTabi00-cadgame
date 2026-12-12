@@ -83,9 +83,14 @@
     if (atk.unblockable && !def.special) return '이 공격은 일반 방어로 막을 수 없어요';
     return null;
   }
-  function canUse(def, p) {
+  // 마법 카드의 MP 비용: 이미 배운 스킬의 카드면 공짜
+  function cardCost(def, p, id) {
+    if (def.type !== 'magic') return 0;
+    return p.skills && p.skills.includes(id) ? 0 : def.cost;
+  }
+  function canUse(def, p, id) {
     if (def.type === 'armor') return false;
-    if (def.type === 'magic' && p.mp < def.cost) return false;
+    if (def.type === 'magic' && p.mp < cardCost(def, p, id)) return false;
     return true;
   }
 
@@ -95,6 +100,7 @@
       players: shuffle(list.map((p) => ({
         id: p.id, name: p.name, isBot: !!p.isBot,
         hp: RULES.startHp, mp: RULES.startMp, hand: [], alive: true,
+        skills: [], // 한 번 쓴 마법 카드 = 배운 특수스킬 (MP만 있으면 계속 사용)
       }))),
       turn: 0,
       round: 1,
@@ -166,7 +172,9 @@
 
   function finishAction(s) {
     const actor = s.players[s.turn];
-    if (actor.alive) draw(s, actor, 1);
+    // 카드를 쓰면 1장 보충. 스킬은 카드를 안 쓰니 보충 없음
+    if (actor.alive && !s.noDraw) draw(s, actor, 1);
+    s.noDraw = false;
 
     let i = s.turn;
     do {
@@ -210,13 +218,31 @@
       finishAction(s);
       return null;
     }
+    // 배운 특수스킬 쓰기: 카드 없이 MP만 소모
+    if (a.type === 'skill') {
+      const id = String(a.id || '');
+      if (!p.skills.includes(id) || !CARDS[id]) return '아직 배우지 않은 스킬이에요';
+      const def = CARDS[id];
+      if (p.mp < def.cost) return `MP가 부족해요 (필요: ${def.cost})`;
+      let target = null;
+      if (needsTarget(def)) {
+        target = P(s, a.target);
+        if (!target || !target.alive || target.id === p.id) return '대상을 골라주세요';
+      }
+      p.mp -= def.cost;
+      s.noDraw = true;
+      effect(s, p, def, id, target, true);
+      continueOrFinish(s);
+      return null;
+    }
     if (a.type !== 'play') return '알 수 없는 행동이에요';
 
     const card = p.hand.find((c) => c.uid === a.uid);
     if (!card) return '그 카드가 없어요';
     const def = CARDS[card.id];
     if (def.type === 'armor') return '방어 카드는 공격받을 때만 쓸 수 있어요';
-    if (def.type === 'magic' && p.mp < def.cost) return `MP가 부족해요 (필요: ${def.cost})`;
+    const cost = cardCost(def, p, card.id);
+    if (p.mp < cost) return `MP가 부족해요 (필요: ${cost})`;
 
     let target = null;
     if (needsTarget(def)) {
@@ -225,20 +251,34 @@
     }
 
     removeCard(s, p, card.uid);
-    if (def.type === 'magic') p.mp -= def.cost;
-    const base = { p: p.id, card: card.id, to: target ? target.id : undefined };
+    if (def.type === 'magic') {
+      p.mp -= cost;
+      if (!p.skills.includes(card.id)) {
+        p.skills.push(card.id);
+        log(s, { k: 'learn', p: p.id, card: card.id });
+      }
+    }
+    effect(s, p, def, card.id, target, false);
+    continueOrFinish(s);
+    return null;
+  }
+
+  // 카드/스킬의 실제 효과
+  function effect(s, p, def, cardId, target, skill) {
+    const base = { p: p.id, card: cardId, to: target ? target.id : undefined };
+    if (skill) base.skill = true;
 
     if (def.type === 'weapon' || def.effect === 'attack' || def.effect === 'drain') {
       log(s, { k: 'attack', ...base, v: def.atk });
       s.pending.push({
-        from: p.id, to: target.id, atk: def.atk, card: card.id,
+        from: p.id, to: target.id, atk: def.atk, card: cardId,
         unblockable: !!def.unblockable, drain: def.effect === 'drain',
         element: def.element || null,
       });
     } else if (def.effect === 'all') {
       log(s, { k: 'attackAll', ...base, v: def.atk });
       s.players.forEach((o) => {
-        if (o.alive && o.id !== p.id) s.pending.push({ from: p.id, to: o.id, atk: def.atk, card: card.id, element: def.element || null });
+        if (o.alive && o.id !== p.id) s.pending.push({ from: p.id, to: o.id, atk: def.atk, card: cardId, element: def.element || null });
       });
     } else if (def.heal) {
       const h = heal(s, p, def.heal);
@@ -263,9 +303,6 @@
       }
       log(s, { k: 'curse', ...base, v: n });
     }
-
-    continueOrFinish(s);
-    return null;
   }
 
   function doDefend(s, p, a) {
@@ -331,10 +368,16 @@
     const p = P(s, pid);
     if (s.phase === 'defend') return { type: 'defend', uids: botDefend(p, s.pending[0]) };
 
-    const play = (x, t) => ({ type: 'play', uid: x.c.uid, target: t ? t.id : undefined });
+    const play = (x, t) => x.skill
+      ? { type: 'skill', id: x.skill, target: t ? t.id : undefined }
+      : { type: 'play', uid: x.c.uid, target: t ? t.id : undefined };
     const best = (arr, score) => arr.slice().sort((a, b) => score(b) - score(a))[0];
     const opps = s.players.filter((o) => o.alive && o.id !== pid);
-    const usable = p.hand.map((c) => ({ c, d: CARDS[c.id] })).filter((x) => canUse(x.d, p));
+    // 손패 카드 + 배운 스킬(MP 되는 것)을 함께 후보로. 배운 스킬의 카드가 손에 있으면 공짜인 카드를 먼저 씀
+    const cards = p.hand.map((c) => ({ c, d: CARDS[c.id] })).filter((x) => canUse(x.d, p, x.c.id));
+    const usable = cards.concat(p.skills
+      .filter((id) => p.mp >= CARDS[id].cost && !cards.some((x) => x.c.id === id))
+      .map((id) => ({ skill: id, d: CARDS[id] })));
     const heals = usable.filter((x) => x.d.heal);
 
     if (p.hp <= 12 && heals.length) return play(best(heals, (x) => x.d.heal));
@@ -398,6 +441,6 @@
 
   global.Engine = {
     RULES, create, apply, view, actorId, botAction,
-    needsTarget, isAttack, canUse, isDefense, blockError, addLog: log,
+    needsTarget, isAttack, canUse, cardCost, isDefense, blockError, addLog: log,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
