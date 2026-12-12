@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=1.8.1">
+  <link rel="stylesheet" href="css/style.css?v=1.9.0">
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -93,10 +93,14 @@
           <input id="nameInput" maxlength="12" placeholder="친구들이 알아볼 이름" autocomplete="off">
         </label>
 
-        <button id="btnCreate" class="btn btn-sun btn-big">방 만들기</button>
+        <div class="create-row">
+          <input id="myCodeInput" maxlength="4" placeholder="코드 직접 정하기" autocomplete="off" aria-label="내 방 코드 직접 정하기 (최대 4글자, 비워두면 자동)">
+          <button id="btnCreate" class="btn btn-sun btn-big">방 만들기</button>
+        </div>
+        <p class="field-hint">코드는 영어·숫자·한글 최대 4글자. 비워두면 자동으로 정해져요</p>
 
         <div class="join">
-          <input id="codeInput" maxlength="4" placeholder="방 코드" autocomplete="off" aria-label="방 코드 4자리">
+          <input id="codeInput" maxlength="4" placeholder="방 코드" autocomplete="off" aria-label="들어갈 방 코드 (최대 4글자)">
           <button id="btnJoin" class="btn btn-sky">들어가기</button>
         </div>
 
@@ -233,12 +237,12 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="js/version.js?v=1.8.1"></script>
-  <script src="js/firebase-config.js?v=1.8.1"></script>
-  <script src="js/account.js?v=1.8.1"></script>
-  <script src="js/sound.js?v=1.8.1"></script>
-  <script src="js/cards.js?v=1.8.1"></script>
-  <script src="js/engine.js?v=1.8.1"></script>
-  <script src="js/app.js?v=1.8.1"></script>
+  <script src="js/version.js?v=1.9.0"></script>
+  <script src="js/firebase-config.js?v=1.9.0"></script>
+  <script src="js/account.js?v=1.9.0"></script>
+  <script src="js/sound.js?v=1.9.0"></script>
+  <script src="js/cards.js?v=1.9.0"></script>
+  <script src="js/engine.js?v=1.9.0"></script>
+  <script src="js/app.js?v=1.9.0"></script>
 </body>
 </html>

@@ -173,12 +173,22 @@ function sendAction(a) {
 /* =========================================================
    방장(호스트) / 봇전
    ========================================================= */
+// 방 코드: 영어·숫자·한글 1~4글자. 영어/숫자만이면 그대로, 한글이 섞이면 접속용 ID는 16진수로 바꿔서 씀
+const CODE_RE = /^[A-Z0-9가-힣]{1,4}$/;
+function normCode(v) { return String(v || '').trim().replace(/\s+/g, '').toUpperCase(); }
+function peerIdFor(code) {
+  if (/^[A-Z0-9]+$/.test(code)) return PEER_PREFIX + code;
+  return PEER_PREFIX + 'u' + Array.from(new TextEncoder().encode(code), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 function hostCreate() {
   if (!requireName()) return;
   if (typeof Peer === 'undefined') return toast('네트워크 라이브러리를 못 불러왔어요 (인터넷 확인)');
-  const code = randomCode();
+  const custom = normCode($('#myCodeInput').value);
+  if (custom && !CODE_RE.test(custom)) return toast('방 코드는 영어·숫자·한글로 1~4글자까지 돼요');
+  const code = custom || randomCode();
   busy(true, '방 만드는 중…');
-  const peer = new Peer(PEER_PREFIX + code);
+  const peer = new Peer(peerIdFor(code));
   App.peer = peer;
   peer.on('open', () => {
     busy(false);
@@ -192,7 +202,11 @@ function hostCreate() {
   peer.on('connection', hostAttach);
   peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) { /* ignore */ } });
   peer.on('error', (e) => {
-    if (e.type === 'unavailable-id' && !App.mode) { peer.destroy(); hostCreate(); return; }
+    if (e.type === 'unavailable-id' && !App.mode) {
+      peer.destroy();
+      if (custom) { busy(false); return toast(`'${code}' 코드는 지금 다른 방이 쓰고 있어요. 다른 코드로 해 주세요`); }
+      hostCreate(); return;
+    }
     if (!App.mode) { busy(false); leave(); }
     toast('연결 오류: ' + e.type);
   });
@@ -363,8 +377,8 @@ function backToLobby() {
    ========================================================= */
 function clientJoin() {
   if (!requireName()) return;
-  const code = $('#codeInput').value.trim().toUpperCase();
-  if (!/^[A-Z0-9]{4}$/.test(code)) return toast('방 코드 4자리를 입력하세요');
+  const code = normCode($('#codeInput').value);
+  if (!CODE_RE.test(code)) return toast('방 코드를 입력하세요 (최대 4글자)');
   if (typeof Peer === 'undefined') return toast('네트워크 라이브러리를 못 불러왔어요 (인터넷 확인)');
   busy(true, '방에 접속 중…');
   const peer = new Peer();
@@ -373,7 +387,7 @@ function clientJoin() {
     App.myId = id;
     App.mode = 'client';
     App.code = code;
-    const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+    const conn = peer.connect(peerIdFor(code), { reliable: true });
     App.hostConn = conn;
     const timer = setTimeout(() => {
       if (!conn.open) { busy(false); toast('접속 시간 초과… 코드를 확인하세요'); leave(); }
@@ -466,7 +480,7 @@ function renderLobby() {
 }
 
 function copyInvite() {
-  const url = `${location.origin}${location.pathname}?room=${App.code}`;
+  const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(App.code)}`;
   if (navigator.share && /Mobi/i.test(navigator.userAgent)) {
     navigator.share({ title: '울피드', text: `방 코드 ${App.code}`, url }).catch(() => {});
     return;
@@ -1573,7 +1587,11 @@ function init() {
   $('#btnCreate').onclick = hostCreate;
   $('#btnJoin').onclick = clientJoin;
   $('#codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') clientJoin(); });
-  $('#codeInput').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase(); });
+  // 한글 입력 중(조합 중)에는 건드리지 않음
+  ['#codeInput', '#myCodeInput'].forEach((sel) => {
+    $(sel).addEventListener('input', (e) => { if (!e.isComposing) e.target.value = e.target.value.toUpperCase(); });
+  });
+  $('#myCodeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) hostCreate(); });
   $('#btnBot').onclick = () => startBotGame(+$('#botCount').value);
   $('#btnAddBot').onclick = addBot;
   $('#btnStart').onclick = startGame;
@@ -1615,7 +1633,7 @@ function init() {
   });
 
   const room = new URLSearchParams(location.search).get('room');
-  if (room) $('#codeInput').value = room.toUpperCase().slice(0, 4);
+  if (room) $('#codeInput').value = normCode(room).slice(0, 4);
   initAccount();
 }
 
