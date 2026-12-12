@@ -62,12 +62,16 @@
     return c;
   }
 
+  // 무기처럼 쓰는 카드: 무기 + 공격력도 있는 방어 카드(롤대남 서호 등)
+  function isWeaponLike(def) {
+    return def.type === 'weapon' || (def.type === 'armor' && (def.atk || 0) > 0);
+  }
   function needsTarget(def) {
-    return def.type === 'weapon' ||
+    return isWeaponLike(def) ||
       (def.type === 'magic' && ['attack', 'drain', 'steal', 'discard'].includes(def.effect));
   }
   function isAttack(def) {
-    return def.type === 'weapon' || (def.type === 'magic' && ['attack', 'drain', 'all'].includes(def.effect));
+    return isWeaponLike(def) || (def.type === 'magic' && ['attack', 'drain', 'all'].includes(def.effect));
   }
   // 방어에 쓸 수 있는 카드인가 (방어 카드 + 방어력이 있는 친구 카드)
   function isDefense(def) {
@@ -90,7 +94,7 @@
     return p.skills && p.skills.includes(id) ? 0 : def.cost;
   }
   function canUse(def, p, id) {
-    if (def.type === 'armor') return false;
+    if (def.type === 'armor' && !isWeaponLike(def)) return false;
     if (def.type === 'magic' && p.mp < cardCost(def, p, id)) return false;
     return true;
   }
@@ -241,7 +245,7 @@
     const card = p.hand.find((c) => c.uid === a.uid);
     if (!card) return '그 카드가 없어요';
     const def = CARDS[card.id];
-    if (def.type === 'armor') return '방어 카드는 공격받을 때만 쓸 수 있어요';
+    if (def.type === 'armor' && !isWeaponLike(def)) return '방어 카드는 공격받을 때만 쓸 수 있어요';
     const cost = cardCost(def, p, card.id);
     if (p.mp < cost) return `MP가 부족해요 (필요: ${cost})`;
 
@@ -269,7 +273,7 @@
     const base = { p: p.id, card: cardId, to: target ? target.id : undefined };
     if (skill) base.skill = true;
 
-    if (def.type === 'weapon' || def.effect === 'attack' || def.effect === 'drain') {
+    if (isWeaponLike(def) || def.effect === 'attack' || def.effect === 'drain') {
       log(s, { k: 'attack', ...base, v: def.atk });
       s.pending.push({
         from: p.id, to: target.id, atk: def.atk, card: cardId,
@@ -439,7 +443,7 @@
     };
     const normal = armors.filter((c) => !CARDS[c.id].special && CARDS[c.id].def);
     // 공격에도 쓰는 친구 카드는 아껴 두고, 순수 방어 카드부터 씀
-    const pure = normal.filter((c) => CARDS[c.id].type === 'armor');
+    const pure = normal.filter((c) => CARDS[c.id].type === 'armor' && !CARDS[c.id].atk);
     const first = pick(pure);
     const firstSum = first.reduce((t, uid) => t + CARDS[p.hand.find((c) => c.uid === uid).id].def, 0);
     if (firstSum >= atk.atk || atk.atk < p.hp / 2) return first;

@@ -17,7 +17,7 @@ window.CARDS = {
   soyul: {
     type: 'weapon', name: '풀코어 소율', icon: '🧙', art: 'cards/soyul.webp',
     atk: 20, def: 10, element: 'dark', count: 2,
-    info: '어둠의 마법진을 펼치는 친구. 어둠 속성 공격이라 어둠 속성 카드로만 막을 수 있어요. 공격받을 때는 방어 10짜리 어둠 방어 카드로도 쓸 수 있어요.',
+    info: '풀코어가 떠 버린 소율. 하지만 그 대가로 어둠에 잡아먹혀 버리고 만다…',
   },
   kkotul: {
     type: 'weapon', name: '김울꼬털', icon: '🧶', img: 'cards/kkotul.png', atk: 1, count: 20,
@@ -40,6 +40,11 @@ window.CARDS = {
   warden: {
     type: 'armor', name: '파수꾼의 갑옷', icon: '🛡️', img: 'cards/warden.png', def: 10, count: 6,
     info: '붉은 망토를 두른 파수꾼의 갑옷. 공격을 10만큼 막아요.',
+  },
+  seoho: {
+    type: 'armor', name: '롤대남 서호', icon: '🎮', art: 'cards/seoho.webp',
+    def: 2, atk: 4, allElements: true, count: 2,
+    info: '롤대남 그 자체인 서호. 하지만 그는 항상 골드조차 갈 수 없는 운명에 걸렸다.',
   },
   haesin: {
     type: 'armor', name: '해신작쇼', icon: '🛡️', img: 'cards/haesin.png', def: 20, allElements: true, count: 3,

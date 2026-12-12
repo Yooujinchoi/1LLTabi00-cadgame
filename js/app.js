@@ -1207,10 +1207,13 @@ function initVolume() {
 /* =========================================================
    카드 도감
    ========================================================= */
+// 공격도 되고 방어도 되는 카드 (풀코어 소율, 롤대남 서호 등)
+function isDual(d) { return (d.type === 'weapon' || d.type === 'armor') && (d.atk || 0) > 0 && (d.def || 0) > 0; }
 const DEX_GROUPS = [
   { key: 'all', label: '전체' },
-  { key: 'weapon', label: '⚔️ 공격', test: (d) => d.type === 'weapon', note: '내 차례에 상대 하나를 골라 공격해요. 방어 숫자도 있는 카드는 공격받을 때 방어로도 쓸 수 있어요.' },
-  { key: 'armor', label: '🛡️ 방어', test: (d) => d.type === 'armor', note: '공격받을 때 여러 장 겹쳐서 막아요. 방어 숫자를 더한 만큼 피해가 줄어요.' },
+  { key: 'weapon', label: '⚔️ 공격', test: (d) => d.type === 'weapon' && !isDual(d), note: '내 차례에 상대 하나를 골라 공격해요.' },
+  { key: 'armor', label: '🛡️ 방어', test: (d) => d.type === 'armor' && !isDual(d), note: '공격받을 때 여러 장 겹쳐서 막아요. 방어 숫자를 더한 만큼 피해가 줄어요.' },
+  { key: 'dual', label: '⚔️🛡️ 공격/방어', test: (d) => isDual(d), note: '공격력과 방어력이 둘 다 있는 카드. 내 차례엔 공격으로, 공격받을 때는 방어로 쓸 수 있어요.' },
   { key: 'item', label: '🍎 아이템', test: (d) => d.type === 'item', note: '내 차례에 써서 체력이나 MP를 채워요.' },
   { key: 'magic', label: '✨ 특수스킬', test: (d) => d.type === 'magic', note: 'MP를 써요. 카드로 한 번 쓰면 스킬로 배워서, 그 뒤로는 카드 없이 MP만 있으면 계속 쓸 수 있어요. 배운 스킬의 카드를 또 뽑으면 MP 없이 공짜로 써요.' },
 ];
