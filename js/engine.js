@@ -439,24 +439,35 @@
     const ether = usable.find((x) => x.d.mp);
     if (ether && p.mp < 10 && Math.random() < 0.7) return play(ether);
 
-    // 사람/봇 구분 없이 고름. 체력 낮은 상대를 조금 더 노리지만, 동점이면 무작위.
-    const pickTarget = () => {
-      if (Math.random() < 0.6) return opps[(Math.random() * opps.length) | 0];
-      const minHp = Math.min(...opps.map((o) => o.hp));
-      const weakest = opps.filter((o) => o.hp <= minHp + 3);
-      return weakest[(Math.random() * weakest.length) | 0];
+    // 골고루 때리기: 지금까지 봇들한테 덜 맞은 사람일수록 잘 걸림 (한 사람만 집중 공격 X).
+    // 체력이 낮다고 더 노리지 않음. 한 방에 끝낼 수 있을 때만 가끔(20%) 마무리.
+    if (!s.aggro) s.aggro = {};
+    const hitCount = (o) => s.aggro[o.id] || 0;
+    const pickFair = (list) => {
+      const min = Math.min(...list.map(hitCount));
+      const w = list.map((o) => 1 / Math.pow(1 + hitCount(o) - min, 2));
+      let r = Math.random() * w.reduce((a, b) => a + b, 0);
+      for (let i = 0; i < list.length; i++) { r -= w[i]; if (r <= 0) return list[i]; }
+      return list[list.length - 1];
+    };
+    const mark = (o) => { if (o) s.aggro[o.id] = hitCount(o) + 1; return o; };
+    const pickTarget = (atk) => {
+      const killable = opps.filter((o) => o.hp <= atk);
+      if (killable.length && Math.random() < 0.2) return mark(pickFair(killable));
+      return mark(pickFair(opps));
     };
 
     const attacks = usable.filter((x) => isAttack(x.d));
     if (attacks.length) {
       const x = best(attacks, (y) => y.d.atk * (y.d.effect === 'all' ? opps.length : 1) + Math.random() * 4);
-      return play(x, x.d.effect === 'all' ? null : pickTarget());
+      const allHit = x.d.effect === 'all' || x.d.allTargets;
+      return play(x, allHit ? null : pickTarget(x.d.atk));
     }
 
     const tricks = usable.filter((x) => x.d.effect === 'steal' || x.d.effect === 'discard');
     if (tricks.length) {
-      const rich = opps.slice().sort((a, b) => b.hand.length - a.hand.length)[0];
-      if (rich.hand.length >= 3) return play(tricks[0], rich);
+      const rich = opps.filter((o) => o.hand.length >= 3);
+      if (rich.length) return play(tricks[0], mark(pickFair(rich)));
     }
 
     if (heals.length && p.hp <= RULES.maxHp - 15) return play(best(heals, (x) => -x.d.heal));
