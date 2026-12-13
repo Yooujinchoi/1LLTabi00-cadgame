@@ -70,6 +70,7 @@ function busy(on, text) {
 }
 function show(id) {
   ['auth', 'admin', 'title', 'lobby', 'game'].forEach((s) => $('#' + s).classList.toggle('hidden', s !== id));
+  if (id !== 'game') closeLog(); // 게임 화면을 떠나면 기록 창도 닫음
   // 볼륨 버튼: 게임 중엔 위쪽 바(나가기 옆), 그 외엔 화면 구석
   // 채팅: 대기실에선 아래에 붙여 두고, 게임 중엔 버튼으로 여는 창
   const chat = $('#chatBox');
@@ -486,6 +487,8 @@ function clientOnMsg(m) {
 
 /* ---------- 나가기 ---------- */
 function leave() {
+  // 처음 화면에서 접속에 실패한 경우(방 없음·시간 초과·거절)엔 보던 메뉴를 그대로 둠
+  const wasTitle = App.screen === 'title';
   clearTimeout(App.botTimer);
   const peer = App.peer;
   App.hostConn = null;
@@ -499,7 +502,8 @@ function leave() {
   App.defSel.clear();
   if (peer) try { peer.destroy(); } catch (e) { /* ignore */ }
   closeLog();
-  showMenu('home');
+  App.logHTML = null;
+  if (!wasTitle) showMenu('home');
   show(App.account ? 'title' : 'auth');
 }
 
@@ -753,7 +757,8 @@ function lastLine(v) {
 function openLog() {
   if (!App.view) return;
   Sfx.play('tap');
-  $('#logList').innerHTML = renderLog(App.view);
+  App.logListHTML = renderLog(App.view);
+  $('#logList').innerHTML = App.logListHTML;
   $('#logDlg').classList.remove('hidden');
   $('#logClose').focus();
 }
@@ -855,8 +860,13 @@ function renderGame() {
     : `<div class="empty-hand">${me && me.alive ? '손에 카드가 없어요. 기도해서 받아요' : ''}</div>`;
 
   // 기록
-  $('#log').innerHTML = lastLine(v);
-  if (!$('#logDlg').classList.contains('hidden')) $('#logList').innerHTML = renderLog(v);
+  // 내용이 바뀔 때만 다시 그림 (카드만 눌러도 줄이 깜빡이거나 다시 읽히지 않게)
+  const line = lastLine(v);
+  if (line !== App.logHTML) { $('#log').innerHTML = line; App.logHTML = line; }
+  if (!$('#logDlg').classList.contains('hidden')) {
+    const list = renderLog(v);
+    if (list !== App.logListHTML) { $('#logList').innerHTML = list; App.logListHTML = list; }
+  }
 
   playEvents(v);
 }
