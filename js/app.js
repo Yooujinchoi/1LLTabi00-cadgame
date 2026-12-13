@@ -287,9 +287,9 @@ function hostOnLeave(id) {
   }
 }
 
-/* ---------- 공허 설정 (방장이 정함, 마지막 선택 기억) ---------- */
+/* ---------- 장로드레곤 설정 (방장이 정함, 마지막 선택 기억) ---------- */
 function voidLabel(r) {
-  if (r == null) return '공허 없음';
+  if (r == null) return '장로드레곤 없음';
   return r === 1 ? '처음부터' : `${r}라운드부터`;
 }
 function loadVoid() {
@@ -498,7 +498,7 @@ function renderLobby() {
       <span class="pname">${esc(p.name)}${p.id === App.myId ? ' (나)' : ''}</span>
       ${p.num ? `<span class="pnum">#${esc(p.num)}</span>` : ''}
     </li>`).join('');
-  // 공허: 방장은 고르고, 참가자는 방장이 정한 걸 봄
+  // 장로드레곤: 방장은 고르고, 참가자는 방장이 정한 걸 봄
   $('#voidSel').disabled = !isHost;
   $('#voidSel').innerHTML = voidOptionsHTML(isHost ? App.voidRound : App.lobbyVoid);
   $('#hostCtrls').classList.toggle('hidden', !isHost);
@@ -669,7 +669,7 @@ function logLine(e, v) {
     case 'steal': return line(`<span>${N(e.to)}에게</span> ${C(e.card)} ${e.v ? `카드 ${e.v}장 뺏음` : '뺏을 카드 없음'}`);
     case 'curse': return line(`<span>${N(e.to)}에게</span> ${C(e.card)} 카드 ${e.v}장 버리게 함`);
     case 'pray': return line('🙏 기도해서 카드 2장 받음');
-    case 'void': return line(`🌀 ${N(e.p)} 공허 ${e.hurt ? `<span class="pill dmg">-${e.v}</span>` : `<span class="pill heal">+${e.v}</span>`}`);
+    case 'void': return line(`🐉 ${N(e.p)} 장로드레곤 ${e.hurt ? `<span class="pill dmg">-${e.v}</span>` : `<span class="pill heal">+${e.v}</span>`}`);
     case 'dead': return line(`💀 ${N(e.p)} 탈락`, 'big');
     case 'win': return line(`🏆 ${N(e.p)} 우승!`, 'big');
     case 'draw': return line('😵 전원 탈락, 무승부', 'big');
@@ -722,8 +722,8 @@ function renderGame() {
   const giving = x.myTurn && selCard && Engine.canGive(selDef);
 
   $('#turnInfo').innerHTML = `<span class="tag">${v.round}라운드</span><span class="tag">남은 덱 ${v.deckCount}</span>` +
-    (Engine.voidOn(v) ? '<span class="tag void">🌀 공허</span>'
-      : v.voidRound != null ? `<span class="tag">🌀 공허 ${v.voidRound}라운드부터</span>` : '');
+    (Engine.voidOn(v) ? '<span class="tag void">🐉 장로드레곤</span>'
+      : v.voidRound != null ? `<span class="tag">🐉 장로드레곤 ${v.voidRound}라운드부터</span>` : '');
 
   $('#opponents').innerHTML = v.players.filter((p) => p.id !== App.myId)
     .map((p) => seatHTML(p, x, targeting || giving)).join('');

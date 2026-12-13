@@ -932,10 +932,11 @@ input::placeholder { color: #8f8aa6; }
 /* 앱 설치 버튼 */
 .install-btn { width: 100%; margin-top: 8px; }
 
-/* 공허 설정 */
+/* 장로드레곤 설정 */
 .void-field { display: flex; align-items: center; gap: 10px; font-size: 14px; margin-top: 10px; }
 .void-field span { flex-shrink: 0; font-weight: bold; }
 .void-field select { flex: 1; }
 .void-field select:disabled { opacity: 1; cursor: default; }
 .void-hint { margin: 6px 2px 12px; }
 .tag.void { background: #7a3cff; border-color: var(--ink); color: #fff; }
+.card.el-magic { box-shadow: 3px 3px 0 var(--ink), 0 0 0 2px #8fb0ff inset; }

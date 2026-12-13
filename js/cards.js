@@ -12,6 +12,7 @@
 window.ELEMENTS = {
   dark: { name: '어둠', icon: '🌑', color: '#6b3fa0' },
   water: { name: '물', icon: '💧', color: '#2f8fe0' },
+  magic: { name: '마법', icon: '🔮', color: '#3f6fe0' },
 };
 
 window.CARDS = {
@@ -70,6 +71,11 @@ window.CARDS = {
     def: 30, count: 2,
     info: '가고일의 돌로 만든 단단한 갑옷. 공격을 30까지 막아요.',
   },
+  cape: {
+    type: 'armor', name: '음전자 망토', icon: '🧥', img: 'cards/cape.png',
+    def: 13, element: 'magic', count: 4,
+    info: '음전자가 흐르는 은빛 망토. 일반 공격과 마법 속성 공격을 13만큼 막아요.',
+  },
 
   // 🍎 아이템 — 내 차례에 사용
   pasta: {
@@ -83,6 +89,14 @@ window.CARDS = {
   soup: {
     type: 'item', name: '만년 수프', icon: '🍲', img: 'cards/soup.webp', heal: 20, mp: 20, count: 2,
     info: '만 년 동안 끓인 수프. 체력과 MP를 20씩 회복해요.',
+  },
+  ignite: {
+    type: 'item', name: '점화석', icon: '🔥', img: 'cards/ignite.png', heal: 15, count: 3,
+    info: '불꽃이 소용돌이치는 붉은 구슬. 체력을 15 회복해요.',
+  },
+  ruby: {
+    type: 'item', name: '루비 수정', icon: '💎', img: 'cards/ruby.png', heal: 7, count: 6,
+    info: '붉게 빛나는 루비 조각. 체력을 7 회복해요.',
   },
 
 

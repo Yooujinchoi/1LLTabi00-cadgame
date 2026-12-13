@@ -14,8 +14,8 @@
     maxMp: 30,
     startHand: 6,
     maxHand: 10,
-    // 공허: 방장이 정한 라운드부터 매 차례 시작할 때 무작위로 피해 또는 회복
-    voidRounds: [null, 1, 25, 50, 75, 100], // null = 공허 없음, 1 = 처음부터
+    // 장로드레곤: 방장이 정한 라운드부터 매 차례 시작할 때 무작위로 피해 또는 회복
+    voidRounds: [null, 1, 25, 50, 75, 100], // null = 장로드레곤 없음, 1 = 처음부터
     voidAmounts: [5, 10, 15, 30],
   };
 
@@ -133,7 +133,7 @@
   function create(list, opts = {}) {
     const vr = RULES.voidRounds.includes(opts.voidRound) ? opts.voidRound : null;
     const s = {
-      voidRound: vr,   // 공허가 시작되는 라운드 (null이면 없음)
+      voidRound: vr,   // 장로드레곤가 시작되는 라운드 (null이면 없음)
       players: shuffle(list.map((p) => ({
         id: p.id, name: p.name, isBot: !!p.isBot,
         hp: RULES.startHp, mp: RULES.startMp, hand: [], alive: true,
@@ -153,11 +153,11 @@
     s.players.forEach((p) => draw(s, p, RULES.startHand));
     log(s, { k: 'start' });
     log(s, { k: 'turn', p: s.players[0].id, round: 1 });
-    voidTick(s, s.players[0]); // 공허가 "처음부터"면 첫 차례부터 적용
+    voidTick(s, s.players[0]); // 장로드레곤가 "처음부터"면 첫 차례부터 적용
     return s;
   }
 
-  // 공허: 차례가 시작될 때 반반 확률로 5/10/15/30 피해 또는 회복 (방어 불가)
+  // 장로드레곤: 차례가 시작될 때 반반 확률로 5/10/15/30 피해 또는 회복 (방어 불가)
   function voidOn(s) {
     return s.voidRound != null && s.round >= s.voidRound;
   }
