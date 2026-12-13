@@ -922,3 +922,12 @@ input::placeholder { color: #8f8aa6; }
   /* 움직임 없이 숫자만 잠깐 보여줌 */
   .float { animation: none !important; }
 }
+
+/* 로그인 상태 유지 / 아이디 저장 */
+.keep-row { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; font-size: 14px; margin-top: 4px; }
+.check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+.check input { width: 18px; height: 18px; accent-color: #2b44d6; cursor: pointer; }
+.keep-hint { text-align: center; font-size: 12px; color: #6d6888; margin: 2px 0 0; }
+
+/* 앱 설치 버튼 */
+.install-btn { width: 100%; margin-top: 8px; }

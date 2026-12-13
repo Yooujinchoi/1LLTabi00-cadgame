@@ -1433,6 +1433,10 @@ async function authRun(fn, text) {
   authMsg('');
   busy(true, text);
   try {
+    // 로그인 상태 유지 체크에 따라 저장 방식을 정하고, 선택도 기억해 둠
+    const keep = $('#keepLogin').checked;
+    store('uf_keep', keep ? '1' : '0');
+    await Account.setKeep(keep);
     await fn();
   } catch (e) {
     busy(false);
@@ -1446,6 +1450,10 @@ function onIdSubmit(e) {
   const pw = $('#pwInput').value;
   if (!Account.validId(id)) return authMsg('아이디는 영문·숫자·_ 3~20자로 해 주세요');
   if (pw.length < 6) return authMsg('비밀번호는 6자 이상으로 해 주세요');
+  // 아이디 저장 (비밀번호는 저장하지 않음)
+  const saveId = $('#saveId').checked;
+  store('uf_saveid', saveId ? '1' : '0');
+  store('uf_lastid', saveId ? id : null);
   if (authMode === 'signup') {
     if (pw !== $('#pw2Input').value) return authMsg('비밀번호 확인이 달라요');
     authRun(() => Account.signUpId(id, pw), '가입하는 중…');
@@ -1597,6 +1605,13 @@ function initAccount() {
   document.querySelectorAll('[data-auth]').forEach((b) => { b.onclick = () => setAuthMode(b.dataset.auth); });
   $('#idForm').addEventListener('submit', onIdSubmit);
   $('#btnGoogle').onclick = () => authRun(() => Account.signInGoogle(), '구글 로그인 중…');
+  // 지난번 선택 불러오기 (처음엔 둘 다 켜짐)
+  $('#keepLogin').checked = load('uf_keep') !== '0';
+  $('#saveId').checked = load('uf_saveid') !== '0';
+  if ($('#saveId').checked && load('uf_lastid')) $('#idInput').value = load('uf_lastid');
+  $('#saveId').addEventListener('change', () => {
+    if (!$('#saveId').checked) { store('uf_saveid', '0'); store('uf_lastid', null); }
+  });
   $('#btnLogout').onclick = logout;
   $('#btnAdmin').onclick = openAdmin;
   $('#btnAdminBack').onclick = () => show('title');
@@ -1617,8 +1632,45 @@ function initAccount() {
   Account.onChange(onAuthChange);
 }
 
+/* ---------- 앱 설치 (홈 화면에 추가) ---------- */
+let installPrompt = null;
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function showInstall(on) {
+  document.querySelectorAll('[data-install]').forEach((b) => b.classList.toggle('hidden', !on));
+}
+function initInstall() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => console.warn(e));
+  if (isStandalone()) return; // 이미 앱으로 실행 중
+  // 아이폰·아이패드(사파리)는 설치 창을 못 띄워서 방법을 알려줌
+  if (isIOS()) showInstall(true);
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    installPrompt = e;
+    showInstall(true);
+  });
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    showInstall(false);
+    toast('앱으로 설치했어요! 홈 화면에서 열 수 있어요');
+  });
+  document.querySelectorAll('[data-install]').forEach((b) => {
+    b.onclick = async () => {
+      if (installPrompt) {
+        installPrompt.prompt();
+        const r = await installPrompt.userChoice.catch(() => null);
+        if (r && r.outcome === 'accepted') { installPrompt = null; showInstall(false); }
+      } else if (isIOS()) {
+        alert('아이폰·아이패드는 이렇게 설치해요\n\n1. 사파리 아래쪽 공유 버튼(□↑)을 누르고\n2. "홈 화면에 추가"를 눌러 주세요');
+      }
+    };
+  });
+}
+
 /* ---------- 시작 ---------- */
 function init() {
+  initInstall();
   App.name = load('uf_name') || '';
   App.avatar = cleanAvatar(load('uf_avatar'));
   $('#nameInput').value = App.name;

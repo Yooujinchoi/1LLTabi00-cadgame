@@ -67,6 +67,10 @@
   const signInId = (id, pw) => auth.signInWithEmailAndPassword(idToEmail(id), pw);
   const signUpId = (id, pw) => auth.createUserWithEmailAndPassword(idToEmail(id), pw);
   const signOut = () => auth.signOut();
+  // 로그인 상태 유지: 켜면 브라우저를 닫아도 로그인 유지, 끄면 창(탭)을 닫으면 로그아웃
+  const setKeep = (keep) => auth.setPersistence(keep
+    ? firebase.auth.Auth.Persistence.LOCAL
+    : firebase.auth.Auth.Persistence.SESSION);
   const onChange = (cb) => auth.onAuthStateChanged(cb);
   const redirectResult = () => auth.getRedirectResult();
 
@@ -123,7 +127,7 @@
     loadError,
     ADMIN_NUM,
     normId, validId, idOf, isAdminUser, errMsg,
-    signInGoogle, signInId, signUpId, signOut, onChange, redirectResult,
+    signInGoogle, signInId, signUpId, signOut, setKeep, onChange, redirectResult,
     loadOrCreate, saveProfile, listUsers, adminUpdate,
   };
 })(window);
