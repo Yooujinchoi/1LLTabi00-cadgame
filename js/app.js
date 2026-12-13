@@ -638,8 +638,8 @@ function logLine(e, v) {
     case 'evade': return line(`${N(e.p)} <span class="pill def">회피</span> ${used(e.cards)}`, 'sub');
     case 'reflect': return line(`${N(e.p)} <span class="pill def">반사</span> ${N(e.to)} <span class="pill dmg">-${e.v}</span>`, 'sub');
     case 'drain': return line(`${N(e.p)} <span class="pill heal">+${e.v}</span> <span class="note">흡혈</span>`, 'sub');
-    case 'heal': return line(`${C(e.card)} <span class="pill heal">+${e.v}</span>`);
-    case 'mp': return line(`${C(e.card)} <span class="pill mp">MP +${e.v}</span>`);
+    case 'heal': return line(`${e.to && e.to !== e.p ? `<span>${N(e.to)}에게</span> ` : ''}${C(e.card)} <span class="pill heal">+${e.v}</span>`);
+    case 'mp': return line(`${e.to && e.to !== e.p ? `<span>${N(e.to)}에게</span> ` : ''}${C(e.card)} <span class="pill mp">MP +${e.v}</span>`);
     case 'steal': return line(`<span>${N(e.to)}에게</span> ${C(e.card)} ${e.v ? `카드 ${e.v}장 뺏음` : '뺏을 카드 없음'}`);
     case 'curse': return line(`<span>${N(e.to)}에게</span> ${C(e.card)} 카드 ${e.v}장 버리게 함`);
     case 'pray': return line('🙏 기도해서 카드 2장 받음');
@@ -692,12 +692,14 @@ function renderGame() {
   if (!selCard && !selSkill) App.sel = null;
   const selDef = selCard ? CARDS[selCard.id] : selSkill ? CARDS[selSkill] : null;
   const targeting = x.myTurn && selDef && Engine.needsTarget(selDef);
+  // 회복 아이템: '나에게 사용' 버튼 = 나, 위에서 사람을 누르면 그 사람에게
+  const giving = x.myTurn && selCard && Engine.canGive(selDef);
 
   $('#turnInfo').innerHTML = `<span class="tag">${v.round}라운드</span><span class="tag">남은 덱 ${v.deckCount}</span>` +
     (v.round >= Engine.RULES.suddenDeathRound ? '<span class="tag hot">🌋 하늘의 분노</span>' : '');
 
   $('#opponents').innerHTML = v.players.filter((p) => p.id !== App.myId)
-    .map((p) => seatHTML(p, x, targeting)).join('');
+    .map((p) => seatHTML(p, x, targeting || giving)).join('');
   $('#meSeat').innerHTML = me ? seatHTML(me, x, false, 'me') : '';
 
   // 말풍선 + 버튼
@@ -732,9 +734,10 @@ function renderGame() {
     mood = 'mine';
     const tag = selSkill ? ` <small class="sk-tag">스킬 · MP ${selDef.cost}</small>` : '';
     if (targeting) prompt = `${ico(selDef)} ${esc(selDef.name)}${tag}<span class="sub">누구에게 쓸지 위에서 골라요</span>`;
+    else if (giving) prompt = `${ico(selDef)} ${esc(selDef.name)}<span class="sub">나에게 쓰거나, 위에서 사람을 눌러서 그 사람에게 줘요</span>`;
     else if (selDef) prompt = `${ico(selDef)} ${esc(selDef.name)}${tag}<span class="sub">사용할까요?</span>`;
     else prompt = '내 차례!<span class="sub">카드나 스킬을 고르거나, 기도해서 카드를 받아요</span>';
-    if (selDef && !targeting) acts += '<button data-act="use" class="btn btn-sun">사용하기</button>';
+    if (selDef && !targeting) acts += `<button data-act="use" class="btn btn-sun">${giving ? '나에게 사용' : '사용하기'}</button>`;
     if (selDef) acts += '<button data-act="cancel" class="btn">취소</button>';
     acts += '<button data-act="pray" class="btn">🙏 기도하기</button>';
   } else {
@@ -1063,8 +1066,8 @@ function scheduleEvent(e, v, t) {
       after(t + FLY_MS, () => fxHit(e.to, e.v));
       return t + FLY_MS + 300;
     case 'drain': after(t, () => fxHeal(e.p, e.v)); return t + 200;
-    case 'heal': after(t, () => fxHeal(e.p, e.v)); return t + 250;
-    case 'mp': after(t, () => { Sfx.play('mana'); ring(e.p, '#9b6bff'); floatText(e.p, 'mana', `MP+${e.v}`); }); return t + 250;
+    case 'heal': after(t, () => fxHeal(e.to || e.p, e.v)); return t + 250;
+    case 'mp': after(t, () => { const w = e.to || e.p; Sfx.play('mana'); ring(w, '#9b6bff'); floatText(w, 'mana', `MP+${e.v}`); }); return t + 250;
     case 'steal': {
       const d = CARDS[e.card];
       if (d.art) {
@@ -1255,7 +1258,7 @@ const DEX_GROUPS = [
   { key: 'weapon', label: '⚔️ 공격', test: (d) => d.type === 'weapon' && !isDual(d), note: '내 차례에 상대 하나를 골라 공격해요.' },
   { key: 'armor', label: '🛡️ 방어', test: (d) => d.type === 'armor' && !isDual(d), note: '공격받을 때 여러 장 겹쳐서 막아요. 방어 숫자를 더한 만큼 피해가 줄어요.' },
   { key: 'dual', label: '⚔️🛡️ 공격/방어', test: (d) => isDual(d), note: '공격력과 방어력이 둘 다 있는 카드. 내 차례엔 공격으로, 공격받을 때는 방어로 쓸 수 있어요.' },
-  { key: 'item', label: '🍎 아이템', test: (d) => d.type === 'item', note: '내 차례에 써서 체력이나 MP를 채워요.' },
+  { key: 'item', label: '🍎 아이템', test: (d) => d.type === 'item', note: '내 차례에 써서 체력이나 MP를 채워요. 다른 사람을 골라서 줄 수도 있어요.' },
   { key: 'magic', label: '✨ 특수스킬', test: (d) => d.type === 'magic', note: 'MP를 써요. 카드로 한 번 쓰면 스킬로 배워서, 그 뒤로는 카드 없이 MP만 있으면 계속 쓸 수 있어요. 처음 카드로 쓸 때도 MP가 들고, 이미 배운 스킬의 카드는 더 이상 내 손에 들어오지 않아요.' },
 ];
 let dexTab = 'all';

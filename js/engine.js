@@ -95,6 +95,10 @@
       ['steal', 'discard'].includes(def.effect) || // 뺏기/버리게 하기는 마법이든 아이템이든 대상 필요
       (def.type === 'magic' && ['attack', 'drain'].includes(def.effect));
   }
+  // 남에게도 줄 수 있는 아이템 (체력/MP 회복). 대상을 안 고르면 나에게 씀
+  function canGive(def) {
+    return def.type === 'item' && !def.effect && !!(def.heal || def.mp);
+  }
   function isAttack(def) {
     return isWeaponLike(def) || (def.type === 'magic' && ['attack', 'drain', 'all'].includes(def.effect));
   }
@@ -279,6 +283,9 @@
     if (needsTarget(def)) {
       target = P(s, a.target);
       if (!target || !target.alive || target.id === p.id) return '대상을 골라주세요';
+    } else if (canGive(def) && a.target != null && a.target !== p.id) {
+      target = P(s, a.target);
+      if (!target || !target.alive) return '대상을 골라주세요';
     }
 
     removeCard(s, p, card.uid);
@@ -327,18 +334,20 @@
         if (o.alive && o.id !== p.id) s.pending.push({ from: p.id, to: o.id, atk: def.atk, card: cardId, element: def.element || null });
       });
     } else if (def.heal) {
-      const h = heal(s, p, def.heal);
+      const r = target || p; // 아이템은 다른 사람에게 줄 수도 있음
+      const h = heal(s, r, def.heal);
       log(s, { k: 'heal', ...base, v: h });
       // 체력과 MP를 같이 채우는 아이템 (만년 수프 등)
       if (def.mp) {
-        const before = p.mp;
-        p.mp = Math.min(RULES.maxMp, p.mp + def.mp);
-        log(s, { k: 'mp', ...base, v: p.mp - before });
+        const before = r.mp;
+        r.mp = Math.min(RULES.maxMp, r.mp + def.mp);
+        log(s, { k: 'mp', ...base, v: r.mp - before });
       }
     } else if (def.mp) {
-      const before = p.mp;
-      p.mp = Math.min(RULES.maxMp, p.mp + def.mp);
-      log(s, { k: 'mp', ...base, v: p.mp - before });
+      const r = target || p;
+      const before = r.mp;
+      r.mp = Math.min(RULES.maxMp, r.mp + def.mp);
+      log(s, { k: 'mp', ...base, v: r.mp - before });
     } else if (def.effect === 'steal') {
       // 상대 손패에서 무작위로 steal장(기본 1장) 뺏기. 내 손패 최대치까지만
       let v = 0;
@@ -506,6 +515,6 @@
 
   global.Engine = {
     RULES, create, apply, view, actorId, botAction,
-    needsTarget, isAttack, canUse, cardCost, isDefense, blockError, addLog: log,
+    needsTarget, canGive, isAttack, canUse, cardCost, isDefense, blockError, addLog: log,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
