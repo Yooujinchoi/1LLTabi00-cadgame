@@ -213,6 +213,7 @@
       <div id="turnInfo" class="tags"></div>
       <div class="top-btns">
         <button id="btnDexGame" class="btn btn-small btn-ghost-dark" type="button" aria-label="카드 도감">📖</button>
+        <button id="btnLog" class="btn btn-small btn-ghost-dark" type="button" aria-label="지난 기록 보기">📜 기록</button>
         <button id="btnChat" class="btn btn-small btn-ghost-dark" aria-expanded="false" aria-controls="chatBox">💬 채팅<span id="chatBadge" class="chat-badge hidden"></span></button>
         <button id="btnQuit" class="btn btn-small btn-ghost-dark">나가기</button>
       </div>
@@ -237,6 +238,17 @@
       </div>
       <div id="dexTabs" class="dex-tabs" role="tablist"></div>
       <div id="dexList" class="dex-list"></div>
+    </div>
+  </div>
+
+  <!-- 지난 전투 기록 -->
+  <div id="logDlg" class="dex hidden" role="dialog" aria-modal="true" aria-labelledby="logTitle">
+    <div class="dex-box notes-box">
+      <div class="dex-head">
+        <h2 id="logTitle">📜 전투 기록</h2>
+        <button id="logClose" class="chat-close" type="button" aria-label="전투 기록 닫기">✕</button>
+      </div>
+      <div id="logList" class="dex-list log-list"></div>
     </div>
   </div>
 

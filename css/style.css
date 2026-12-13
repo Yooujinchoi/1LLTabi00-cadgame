@@ -620,7 +620,7 @@ input::placeholder { color: #8f8aa6; }
   .seat.me .pic { width: 48px; height: 48px; }
   .bubble { font-size: 16px; padding: 10px 12px; }
   .bubble .big { font-size: 32px; }
-  #log { min-height: 110px; }
+  #log { min-height: 0; }
   #meSeat { flex: 1 1 150px; min-width: 150px; }
   #actions { flex: 0 0 auto; flex-direction: column; align-items: stretch; }
   #actions .btn { font-size: 15px; padding: 8px 12px; }
@@ -997,3 +997,21 @@ input::placeholder { color: #8f8aa6; }
 }
 .seg button:first-child { border-left: 0; }
 .seg button[aria-pressed="true"] { background: var(--sun); }
+
+/* ---------- 게임: 방금 일어난 일 한 줄 ---------- */
+#log { flex: 0 0 auto; min-height: 0; overflow: visible; padding: 2px 0; }
+.last-line {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--paper); border: 2.5px solid var(--ink); border-radius: 12px;
+  box-shadow: 3px 3px 0 var(--ink); padding: 8px 12px;
+  animation: line-in .2s ease-out;
+}
+.last-line.end { justify-content: center; background: var(--sun); }
+@keyframes line-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .last-line { animation: none; } }
+.last-body { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.last-body .ll { display: inline-flex; font-size: 15px; }
+.last-body .ll.sub { padding-left: 0; }
+.last-body .ll.sub::before { content: none; }
+.last-body .ll.sub::after { content: ""; }
+.log-list { display: flex; flex-direction: column; gap: 8px; }

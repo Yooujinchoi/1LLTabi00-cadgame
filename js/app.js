@@ -491,6 +491,7 @@ function leave() {
   Object.assign(App, { mode: null, myId: null, code: null, lobby: [], started: false, game: null, view: null, sel: null });
   App.defSel.clear();
   if (peer) try { peer.destroy(); } catch (e) { /* ignore */ }
+  closeLog();
   showMenu('home');
   show(App.account ? 'title' : 'auth');
 }
@@ -668,7 +669,7 @@ function logLine(e, v) {
   const line = (html, cls = '') => `<div class="ll ${cls}">${e.skill ? '<span class="pill sk">스킬</span> ' : ''}${html}</div>`;
   switch (e.k) {
     case 'start': return line('전투 시작!', 'big');
-    case 'learn': return line(`📖 ${C(e.card)} 스킬을 배웠어요 <span class="note">이제 MP만 있으면 계속 쓸 수 있어요</span>`, 'sub');
+    case 'learn': return line(`📖 ${C(e.card)} 스킬 배움`, 'sub');
     case 'attack': return line(`<span>${N(e.to)}에게</span> ${C(e.card, e.v)}`);
     case 'attackAll': return line(`모두에게 ${C(e.card, e.v)}`);
     case 'miss': return line(`${N(e.p)} <span class="pill def">빗나감</span>`, 'sub');
@@ -691,6 +692,7 @@ function logLine(e, v) {
   return '';
 }
 
+// 전체 기록 (📜 기록 창): 차례별로 묶어서 최신이 위
 function renderLog(v) {
   const groups = [{ p: null, items: [] }];
   for (const e of v.log) {
@@ -698,7 +700,7 @@ function renderLog(v) {
     if (e.k === 'turn') groups.push({ p: e.p, round: e.round, items: [] });
     else groups[groups.length - 1].items.push(e);
   }
-  const shown = groups.filter((g) => g.p || g.items.length).slice(-8).reverse();
+  const shown = groups.filter((g) => g.p || g.items.length).reverse();
   return shown.map((g, i) => {
     const lines = g.items.map((e) => logLine(e, v)).join('');
     if (!g.p) return `<div class="turn sys">${lines}</div>`;
@@ -714,6 +716,38 @@ function renderLog(v) {
     </div>`;
   }).join('');
 }
+
+// 게임 화면 기록 칸: 방금 일어난 일 한 줄 (행동 + 그 결과)
+const LOG_ACTIONS = ['attack', 'attackAll', 'heal', 'mp', 'steal', 'curse', 'pray', 'void', 'quake', 'win', 'draw', 'leave'];
+function lastLine(v) {
+  const log = (v.log || []).filter((e) => e && typeof e === 'object');
+  let i = log.length - 1;
+  while (i >= 0 && !LOG_ACTIONS.includes(log[i].k)) i--;
+  if (i < 0) return '<div class="last-line"><div class="ll big">⚔️ 전투 시작!</div></div>';
+  // 이 행동이 일어난 차례의 주인 (아바타용)
+  let actor = log[i].p;
+  for (let j = i; j >= 0; j--) if (log[j].k === 'turn') { actor = log[j].p; break; }
+  const parts = log.slice(i).filter((e) => e.k !== 'turn' && e.k !== 'learn');
+  // 같은 차례에 스킬을 처음 배웠으면 작은 꼬리표
+  let learned = false;
+  for (let j = i - 1; j >= 0 && log[j].k !== 'turn'; j--) if (log[j].k === 'learn') learned = true;
+  const p = v.players.find((q) => q.id === actor);
+  const prof = profileOf(actor) || { name: p ? p.name : '?' };
+  const ended = ['win', 'draw'].includes(log[i].k);
+  return `<div class="last-line${ended ? ' end' : ''}">
+    ${ended ? '' : avatarHTML({ ...prof, name: p ? p.name : prof.name }, 'xs')}
+    <div class="last-body">${parts.map((e) => logLine(e, v)).join('')}${learned ? '<span class="pill sk">📖 스킬 배움</span>' : ''}</div>
+  </div>`;
+}
+
+function openLog() {
+  if (!App.view) return;
+  Sfx.play('tap');
+  $('#logList').innerHTML = renderLog(App.view);
+  $('#logDlg').classList.remove('hidden');
+  $('#logClose').focus();
+}
+function closeLog() { $('#logDlg').classList.add('hidden'); }
 
 function renderGame() {
   const x = ctx();
@@ -811,9 +845,8 @@ function renderGame() {
     : `<div class="empty-hand">${me && me.alive ? '손에 카드가 없어요. 기도해서 받아요' : ''}</div>`;
 
   // 기록
-  const logEl = $('#log');
-  logEl.innerHTML = renderLog(v);
-  logEl.scrollTop = 0;
+  $('#log').innerHTML = lastLine(v);
+  if (!$('#logDlg').classList.contains('hidden')) $('#logList').innerHTML = renderLog(v);
 
   playEvents(v);
 }
@@ -1760,6 +1793,10 @@ function init() {
   $('#btnLeaveLobby').onclick = leave;
   $('#btnCopy').onclick = copyInvite;
   $('#btnQuit').onclick = () => { if (confirm('게임에서 나갈까요?')) leave(); };
+  $('#btnLog').onclick = openLog;
+  $('#logClose').onclick = closeLog;
+  $('#logDlg').addEventListener('click', (e) => { if (e.target.id === 'logDlg') closeLog(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#logDlg').classList.contains('hidden')) closeLog(); });
   initVolume();
   initChat();
   initDex();
