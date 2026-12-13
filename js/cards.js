@@ -29,6 +29,10 @@ window.CARDS = {
     type: 'weapon', name: '롱소드', icon: '🗡️', img: 'cards/longsword.png', atk: 3, count: 10,
     info: '기본에 충실한 긴 칼. 상대 하나를 공격 3으로 베어요.',
   },
+  pickaxe: {
+    type: 'weapon', name: '곡갱이', icon: '⛏️', img: 'cards/pickaxe.png', atk: 8, count: 6,
+    info: '단단한 쇠로 만든 곡갱이. 상대 하나를 공격 8로 내리찍어요.',
+  },
   bfsword: {
     type: 'weapon', name: 'BF대검', icon: '🗡️', img: 'cards/bfsword.png', atk: 17, count: 3,
     info: '황금 장식이 박힌 커다란 대검. 상대 하나를 공격 17로 베어요.',
