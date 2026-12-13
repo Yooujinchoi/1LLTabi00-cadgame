@@ -377,6 +377,13 @@ function hostHandleAction(pid, a) {
   pushState();
 }
 
+// 봇이 기다리는 시간(ms): 사람이 따라갈 수 있는 박자 + 가끔(15%) 오래 고민
+function botDelay(phase, showcaseMs, rnd = Math.random) {
+  const slow = rnd() < 0.15;
+  if (phase === 'defend') return slow ? 3000 + rnd() * 1500 + showcaseMs : 1500 + showcaseMs;
+  return slow ? 4000 + rnd() * 3000 : 2200 + rnd() * 600;
+}
+
 function scheduleBot() {
   clearTimeout(App.botTimer);
   const g = App.game;
@@ -386,7 +393,7 @@ function scheduleBot() {
   if (!p || !p.isBot) return;
   // 사진 카드 공격은 등장 연출이 있으니 봇이 조금 더 기다렸다 방어
   const showcase = g.phase === 'defend' && CARDS[g.pending[0].card].art ? SHOWCASE_MS : 0;
-  const delay = g.phase === 'defend' ? 700 + showcase : 1000 + Math.random() * 600;
+  const delay = botDelay(g.phase, showcase);
   App.botTimer = setTimeout(() => {
     if (App.game !== g) return;
     let err = Engine.apply(g, id, Engine.botAction(g, id));
@@ -630,6 +637,8 @@ function seatHTML(p, x, targeting, extra = '') {
   if (targeting && p.alive && p.id !== App.myId) cls.push('targetable');
   if (v.winner === p.id) cls.push('winner');
   const tape = isDef ? '막는 중' : isTurn ? '차례' : v.winner === p.id ? '우승' : '';
+  // 봇이 행동할 차례면 "생각 중…" (막는 중이면 막을 차례, 아니면 자기 차례일 때)
+  const thinking = p.isBot && p.alive && v.phase !== 'over' && (x.atk ? isDef : isTurn);
   const hpPct = Math.min(100, (p.hp / Engine.RULES.startHp) * 100);
   const mpPct = Math.min(100, (p.mp / Engine.RULES.maxMp) * 100);
   const name = p.id === App.myId ? `${esc(p.name)} (나)` : esc(p.name);
@@ -641,6 +650,7 @@ function seatHTML(p, x, targeting, extra = '') {
     <div class="seat-meta"><span>카드 ${p.handCount}</span>${skills.length ? `<span class="sk-icons" title="배운 스킬: ${skills.map((id) => esc(CARDS[id].name)).join(', ')}">${skills.map((id) => ico(CARDS[id])).join('')}</span>` : ''}</div>`;
   return `<div class="${cls.join(' ')}" data-pid="${esc(p.id)}"${targeting && p.alive && p.id !== App.myId ? ' role="button" tabindex="0"' : ''}>
     ${tape ? `<span class="tape">${tape}</span>` : ''}
+    ${thinking ? '<span class="thinking" aria-label="생각 중">생각 중<i>.</i><i>.</i><i>.</i></span>' : ''}
     ${sayHTML(p.id)}
     ${avatarHTML({ ...prof, name: p.name })}
     ${extra === 'me' ? `<div class="seat-body">${body}</div>` : body}
