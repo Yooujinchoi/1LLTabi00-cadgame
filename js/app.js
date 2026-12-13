@@ -287,8 +287,30 @@ function hostOnLeave(id) {
   }
 }
 
+/* ---------- 공허 설정 (방장이 정함, 마지막 선택 기억) ---------- */
+function voidLabel(r) {
+  if (r == null) return '공허 없음';
+  return r === 1 ? '처음부터' : `${r}라운드부터`;
+}
+function loadVoid() {
+  const raw = load('uf_void');
+  if (raw === 'off') return null;
+  const n = Number(raw);
+  return Engine.RULES.voidRounds.includes(n) ? n : 25; // 처음 기본값: 25라운드부터
+}
+function voidOptionsHTML(cur) {
+  return Engine.RULES.voidRounds.map((r) =>
+    `<option value="${r == null ? 'off' : r}"${r === cur ? ' selected' : ''}>${voidLabel(r)}</option>`).join('');
+}
+function setVoid(val) {
+  App.voidRound = val === 'off' ? null : Number(val);
+  store('uf_void', val);
+  document.querySelectorAll('[data-void]').forEach((s) => { s.value = val; });
+  if (App.mode === 'host' && !App.started) broadcastLobby();
+}
+
 function broadcastLobby() {
-  const msg = { t: 'lobby', code: App.code, players: App.lobby };
+  const msg = { t: 'lobby', code: App.code, players: App.lobby, voidRound: App.voidRound };
   App.conns.forEach((c) => send(c, msg));
   show('lobby');
   renderLobby();
@@ -317,7 +339,7 @@ function startBotGame(n) {
 
 function startGame() {
   if (App.lobby.length < 2) return toast('최소 2명이 필요해요 (봇 추가 가능)');
-  App.game = Engine.create(App.lobby.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot })));
+  App.game = Engine.create(App.lobby.map((p) => ({ id: p.id, name: p.name, isBot: !!p.isBot })), { voidRound: App.voidRound });
   App.started = true;
   App.lastSeq = -1;
   App.lastLogCount = 0;
@@ -418,6 +440,7 @@ function clientOnMsg(m) {
     App.lobby = (Array.isArray(m.players) ? m.players : []).map((p) => ({
       id: String(p.id), name: cleanName(p.name), avatar: cleanAvatar(p.avatar), num: cleanNum(p.num), isBot: !!p.isBot, isHost: !!p.isHost,
     }));
+    App.lobbyVoid = Engine.RULES.voidRounds.includes(m.voidRound) ? m.voidRound : null;
     App.view = null;
     App.lastLogCount = 0;
     show('lobby');
@@ -475,6 +498,9 @@ function renderLobby() {
       <span class="pname">${esc(p.name)}${p.id === App.myId ? ' (나)' : ''}</span>
       ${p.num ? `<span class="pnum">#${esc(p.num)}</span>` : ''}
     </li>`).join('');
+  // 공허: 방장은 고르고, 참가자는 방장이 정한 걸 봄
+  $('#voidSel').disabled = !isHost;
+  $('#voidSel').innerHTML = voidOptionsHTML(isHost ? App.voidRound : App.lobbyVoid);
   $('#hostCtrls').classList.toggle('hidden', !isHost);
   $('#waitMsg').classList.toggle('hidden', isHost);
 }
@@ -643,7 +669,7 @@ function logLine(e, v) {
     case 'steal': return line(`<span>${N(e.to)}에게</span> ${C(e.card)} ${e.v ? `카드 ${e.v}장 뺏음` : '뺏을 카드 없음'}`);
     case 'curse': return line(`<span>${N(e.to)}에게</span> ${C(e.card)} 카드 ${e.v}장 버리게 함`);
     case 'pray': return line('🙏 기도해서 카드 2장 받음');
-    case 'quake': return line(`🌋 하늘의 분노 <span class="pill dmg">-${e.v}</span>`);
+    case 'void': return line(`🌀 ${N(e.p)} 공허 ${e.hurt ? `<span class="pill dmg">-${e.v}</span>` : `<span class="pill heal">+${e.v}</span>`}`);
     case 'dead': return line(`💀 ${N(e.p)} 탈락`, 'big');
     case 'win': return line(`🏆 ${N(e.p)} 우승!`, 'big');
     case 'draw': return line('😵 전원 탈락, 무승부', 'big');
@@ -696,7 +722,8 @@ function renderGame() {
   const giving = x.myTurn && selCard && Engine.canGive(selDef);
 
   $('#turnInfo').innerHTML = `<span class="tag">${v.round}라운드</span><span class="tag">남은 덱 ${v.deckCount}</span>` +
-    (v.round >= Engine.RULES.suddenDeathRound ? '<span class="tag hot">🌋 하늘의 분노</span>' : '');
+    (Engine.voidOn(v) ? '<span class="tag void">🌀 공허</span>'
+      : v.voidRound != null ? `<span class="tag">🌀 공허 ${v.voidRound}라운드부터</span>` : '');
 
   $('#opponents').innerHTML = v.players.filter((p) => p.id !== App.myId)
     .map((p) => seatHTML(p, x, targeting || giving)).join('');
@@ -1088,7 +1115,10 @@ function scheduleEvent(e, v, t) {
       after(t + FLY_MS, () => { flash(e.to, '#9b6bff'); floatText(e.to, 'mana', `카드 -${e.v}`); });
       return t + FLY_MS + 100;
     case 'pray': after(t, () => { Sfx.play('pray'); ring(e.p, '#ffd23f'); floatText(e.p, 'mana', '카드 +2'); }); return t + 200;
-    case 'quake': after(t, () => { Sfx.play('quake'); screenShake(12); flash(e.p, '#ff6b3d'); floatText(e.p, 'dmg', `-${e.v}`); }); return t + 400;
+    case 'void':
+      if (e.hurt) after(t, () => { Sfx.play('quake'); screenShake(12); flash(e.p, '#7a3cff'); floatText(e.p, 'dmg', `-${e.v}`); });
+      else after(t, () => { ring(e.p, '#7a3cff'); fxHeal(e.p, e.v); });
+      return t + 400;
     case 'dead': after(t, () => fxDead(e.p)); return t + 500;
     case 'win': after(t, () => { Sfx.play(e.p === me ? 'win' : 'lose'); bubbleBounce(); }); return t;
     case 'draw': after(t, () => Sfx.play('lose')); return t;
@@ -1699,6 +1729,11 @@ function init() {
   $('#myCodeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) hostCreate(); });
   $('#btnBot').onclick = () => startBotGame(+$('#botCount').value);
   $('#btnAddBot').onclick = addBot;
+  App.voidRound = loadVoid();
+  document.querySelectorAll('[data-void]').forEach((s) => {
+    s.innerHTML = voidOptionsHTML(App.voidRound);
+    s.addEventListener('change', () => setVoid(s.value));
+  });
   $('#btnStart').onclick = startGame;
   $('#btnLeaveLobby').onclick = leave;
   $('#btnCopy').onclick = copyInvite;

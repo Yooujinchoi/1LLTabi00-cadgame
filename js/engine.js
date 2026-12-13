@@ -14,7 +14,9 @@
     maxMp: 30,
     startHand: 6,
     maxHand: 10,
-    suddenDeathRound: 12, // 이 라운드부터 매 차례 체력이 깎임(게임이 끝없이 늘어지는 것 방지)
+    // 공허: 방장이 정한 라운드부터 매 차례 시작할 때 무작위로 피해 또는 회복
+    voidRounds: [null, 1, 25, 50, 75, 100], // null = 공허 없음, 1 = 처음부터
+    voidAmounts: [5, 10, 15, 30],
   };
 
   function shuffle(a) {
@@ -128,8 +130,10 @@
   }
 
   /* ---------- 생성 ---------- */
-  function create(list) {
+  function create(list, opts = {}) {
+    const vr = RULES.voidRounds.includes(opts.voidRound) ? opts.voidRound : null;
     const s = {
+      voidRound: vr,   // 공허가 시작되는 라운드 (null이면 없음)
       players: shuffle(list.map((p) => ({
         id: p.id, name: p.name, isBot: !!p.isBot,
         hp: RULES.startHp, mp: RULES.startMp, hand: [], alive: true,
@@ -149,7 +153,27 @@
     s.players.forEach((p) => draw(s, p, RULES.startHand));
     log(s, { k: 'start' });
     log(s, { k: 'turn', p: s.players[0].id, round: 1 });
+    voidTick(s, s.players[0]); // 공허가 "처음부터"면 첫 차례부터 적용
     return s;
+  }
+
+  // 공허: 차례가 시작될 때 반반 확률로 5/10/15/30 피해 또는 회복 (방어 불가)
+  function voidOn(s) {
+    return s.voidRound != null && s.round >= s.voidRound;
+  }
+  function voidTick(s, p) {
+    if (!voidOn(s) || s.phase === 'over') return;
+    const a = RULES.voidAmounts;
+    const amount = a[(Math.random() * a.length) | 0];
+    if (Math.random() < 0.5) {
+      log(s, { k: 'void', p: p.id, v: amount, hurt: true });
+      damage(s, p, amount);
+      if (checkWin(s)) return;
+      if (!p.alive) finishAction(s);
+    } else {
+      const h = heal(s, p, amount);
+      log(s, { k: 'void', p: p.id, v: h });
+    }
   }
 
   function actorId(s) {
@@ -223,13 +247,7 @@
     p.mp = Math.min(RULES.maxMp, p.mp + 1);
     log(s, { k: 'turn', p: p.id, round: s.round });
 
-    if (s.round >= RULES.suddenDeathRound) {
-      const d = s.round - RULES.suddenDeathRound + 1;
-      log(s, { k: 'quake', p: p.id, v: d });
-      damage(s, p, d);
-      if (checkWin(s)) return;
-      if (!p.alive) finishAction(s);
-    }
+    voidTick(s, p);
   }
 
   /* ---------- 행동 처리 ---------- */
@@ -514,7 +532,7 @@
   }
 
   global.Engine = {
-    RULES, create, apply, view, actorId, botAction,
+    RULES, create, apply, voidOn, view, actorId, botAction,
     needsTarget, canGive, isAttack, canUse, cardCost, isDefense, blockError, addLog: log,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
