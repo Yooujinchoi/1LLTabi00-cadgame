@@ -197,7 +197,7 @@ function peerIdFor(code) {
 function hostCreate() {
   if (!requireName()) return;
   if (typeof Peer === 'undefined') return toast('네트워크 라이브러리를 못 불러왔어요 (인터넷 확인)');
-  const custom = normCode($('#myCodeInput').value);
+  const custom = $('#title .custom-code').open ? normCode($('#myCodeInput').value) : '';
   if (custom && !CODE_RE.test(custom)) return toast('방 코드는 영어·숫자·한글로 1~4글자까지 돼요');
   const code = custom || randomCode();
   busy(true, '방 만드는 중…');
@@ -714,7 +714,9 @@ function renderLog(v) {
     if (e.k === 'turn') groups.push({ p: e.p, round: e.round, items: [] });
     else groups[groups.length - 1].items.push(e);
   }
-  const shown = groups.filter((g) => g.p || g.items.length).reverse();
+  // 기록은 최근 80개만 남아서, 잘린 앞부분(차례 머리 없는 묶음)은 빼고 보여줌
+  const cut = !v.log.some((e) => e && e.k === 'start');
+  const shown = groups.filter((g, gi) => (g.p || g.items.length) && !(gi === 0 && cut)).reverse();
   return shown.map((g, i) => {
     const lines = g.items.map((e) => logLine(e, v)).join('');
     if (!g.p) return `<div class="turn sys">${lines}</div>`;
@@ -732,7 +734,7 @@ function renderLog(v) {
 }
 
 // 게임 화면 기록 칸: 방금 일어난 일 한 줄 (행동 + 그 결과)
-const LOG_ACTIONS = ['attack', 'attackAll', 'heal', 'mp', 'steal', 'curse', 'pray', 'void', 'quake', 'win', 'draw', 'leave'];
+const LOG_ACTIONS = ['attack', 'attackAll', 'heal', 'mp', 'steal', 'curse', 'pray', 'void', 'quake', 'win', 'draw'];
 function lastLine(v) {
   const log = (v.log || []).filter((e) => e && typeof e === 'object');
   let i = log.length - 1;
@@ -741,10 +743,10 @@ function lastLine(v) {
   // 이 행동이 일어난 차례의 주인 (아바타용)
   let actor = log[i].p;
   for (let j = i; j >= 0; j--) if (log[j].k === 'turn') { actor = log[j].p; break; }
-  const parts = log.slice(i).filter((e) => e.k !== 'turn' && e.k !== 'learn');
+  const parts = log.slice(i).filter((e) => !['turn', 'learn', 'leave'].includes(e.k));
   // 같은 차례에 스킬을 처음 배웠으면 작은 꼬리표
   let learned = false;
-  for (let j = i - 1; j >= 0 && log[j].k !== 'turn'; j--) if (log[j].k === 'learn') learned = true;
+  for (let j = i - 1; j >= 0 && log[j].k !== 'turn' && !LOG_ACTIONS.includes(log[j].k); j--) if (log[j].k === 'learn') learned = true;
   const p = v.players.find((q) => q.id === actor);
   const prof = profileOf(actor) || { name: p ? p.name : '?' };
   const ended = ['win', 'draw'].includes(log[i].k);
@@ -762,7 +764,12 @@ function openLog() {
   $('#logDlg').classList.remove('hidden');
   $('#logClose').focus();
 }
-function closeLog() { $('#logDlg').classList.add('hidden'); }
+function closeLog() {
+  const dlg = $('#logDlg');
+  if (dlg.classList.contains('hidden')) return;
+  dlg.classList.add('hidden');
+  if (App.screen === 'game') $('#btnLog').focus();
+}
 
 function renderGame() {
   const x = ctx();
@@ -865,7 +872,13 @@ function renderGame() {
   if (line !== App.logHTML) { $('#log').innerHTML = line; App.logHTML = line; }
   if (!$('#logDlg').classList.contains('hidden')) {
     const list = renderLog(v);
-    if (list !== App.logListHTML) { $('#logList').innerHTML = list; App.logListHTML = list; }
+    if (list !== App.logListHTML) {
+      // 아래로 내려 읽는 중이면 새 기록이 위에 쌓여도 보던 자리 유지
+      const box = $('#logList');
+      const fromBottom = box.scrollTop > 0 ? box.scrollHeight - box.scrollTop : null;
+      box.innerHTML = list; App.logListHTML = list;
+      if (fromBottom != null) box.scrollTop = box.scrollHeight - fromBottom;
+    }
   }
 
   playEvents(v);
@@ -1191,7 +1204,7 @@ function scheduleEvent(e, v, t) {
     case 'start': after(t, () => Sfx.play('deal')); return t + 300;
     case 'learn': after(t, () => { Sfx.play('mana'); ring(e.p, '#9b6bff'); floatText(e.p, 'mana', '스킬 습득!'); }); return t + 300;
     case 'turn': if (e.p === me) after(t, () => { Sfx.play('myTurn'); bubbleBounce(); }); return t;
-    case 'leave': after(t, () => Sfx.play('tap')); return t;
+    case 'leave': after(t, () => { Sfx.play('tap'); toast(`📴 ${nameOf(v, e.p)} 연결이 끊겨서 봇이 대신 해요`); }); return t;
   }
   return t;
 }
@@ -1792,6 +1805,8 @@ function init() {
   ['#codeInput', '#myCodeInput'].forEach((sel) => {
     $(sel).addEventListener('input', (e) => { if (!e.isComposing) e.target.value = e.target.value.toUpperCase(); });
   });
+  // '코드 직접 정하기'를 접으면 적어둔 코드도 지움 (접었는데 쓰이면 헷갈림)
+  $('#title .custom-code').addEventListener('toggle', (e) => { if (!e.target.open) $('#myCodeInput').value = ''; });
   $('#myCodeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) hostCreate(); });
   // 처음 화면 메뉴 전환 + 봇 수 고르기 (마지막 선택 기억, 처음엔 3명)
   document.querySelectorAll('[data-go]').forEach((b) => {
