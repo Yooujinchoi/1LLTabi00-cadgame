@@ -201,10 +201,7 @@ input::placeholder { color: #8f8aa6; }
 .join { display: flex; gap: 8px; }
 .join .btn { flex-shrink: 0; }
 #codeInput { font-family: var(--display); font-size: 22px; letter-spacing: 4px; text-transform: uppercase; }
-/* 방 만들기 + 코드 직접 정하기 */
-.create-row { display: flex; gap: 8px; align-items: stretch; }
-.create-row .btn { flex: 1 1 auto; margin: 0; }
-#myCodeInput { flex: 0 0 9.5em; min-width: 0; font-family: var(--display); font-size: 18px; letter-spacing: 2px; text-align: center; }
+#myCodeInput { width: 100%; min-width: 0; font-family: var(--display); font-size: 18px; letter-spacing: 2px; text-align: center; }
 #myCodeInput::placeholder { font-family: inherit; font-size: 13px; letter-spacing: 0; }
 .field-hint { font-size: 12px; color: #6d6888; margin: 6px 2px 12px; }
 
@@ -940,3 +937,63 @@ input::placeholder { color: #8f8aa6; }
 .void-hint { margin: 6px 2px 12px; }
 .tag.void { background: #7a3cff; border-color: var(--ink); color: #fff; }
 .card.el-magic { box-shadow: 3px 3px 0 var(--ink), 0 0 0 2px #8fb0ff inset; }
+
+/* ---------- 처음 화면: 내 정보 + 메뉴 3개 ---------- */
+.me-row { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; border-bottom: 2px dashed #e3e0ee; }
+.photo-pick.mini { position: relative; padding: 0; gap: 0; flex-shrink: 0; }
+.photo-pick.mini .pic.xl { width: 72px; height: 72px; font-size: 32px; border-width: 4px; }
+.photo-pick.mini .photo-hint {
+  position: absolute; right: -6px; bottom: -6px;
+  width: 28px; height: 28px; padding: 0; display: grid; place-items: center;
+  font-size: 14px; border: 2px solid var(--paper); border-radius: 50%;
+}
+.me-name { flex: 1; min-width: 0; }
+
+.menu { display: flex; flex-direction: column; gap: 12px; animation: menu-in .18s ease-out; }
+@keyframes menu-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .menu { animation: none; } }
+
+.menu-btn {
+  display: flex; align-items: center; gap: 14px; width: 100%;
+  font: inherit; color: var(--ink); text-align: left;
+  padding: 14px 16px; border: var(--line); border-radius: 14px;
+  background: var(--paper); box-shadow: var(--pop); cursor: pointer;
+  transition: transform .08s, box-shadow .08s;
+}
+.menu-btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+.menu-btn:focus-visible, .back-btn:focus-visible, .seg button:focus-visible { outline: 3px solid var(--cobalt, #2b44d6); outline-offset: 3px; }
+.mb-friends { background: var(--sun); transform: rotate(-1deg); }
+.mb-bots { background: var(--sky); transform: rotate(.8deg); }
+.mb-friends:active, .mb-bots:active { transform: translate(3px, 3px); }
+.mb-ico {
+  flex-shrink: 0; width: 48px; height: 48px; display: grid; place-items: center;
+  font-size: 26px; background: var(--paper); border: var(--line); border-radius: 12px;
+}
+.mb-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mb-text b { font-family: var(--display); font-weight: 400; font-size: 23px; line-height: 1.1; }
+.mb-text small { font-size: 13px; color: rgba(23, 18, 43, .7); }
+.menu .install-btn { margin-top: 0; }
+
+.menu-head { display: flex; align-items: center; gap: 10px; }
+.menu-head h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 24px; }
+.back-btn {
+  flex-shrink: 0; width: 40px; height: 40px; font: inherit; font-size: 20px; font-weight: bold;
+  border: var(--line); border-radius: 50%; background: var(--paper);
+  box-shadow: 2px 2px 0 var(--ink); cursor: pointer;
+}
+.back-btn:active { transform: translate(2px, 2px); box-shadow: none; }
+
+.custom-code summary { cursor: pointer; font-size: 14px; color: #6c6788; text-decoration: underline; text-underline-offset: 3px; }
+.custom-code[open] summary { margin-bottom: 8px; }
+.custom-code .field-hint { margin: 6px 2px 0; }
+
+.opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; }
+.opt-label { font-weight: bold; flex-shrink: 0; }
+.opt select { flex: 1; min-width: 0; max-width: 60%; }
+.seg { display: flex; border: var(--line); border-radius: 12px; overflow: hidden; box-shadow: 3px 3px 0 var(--ink); }
+.seg button {
+  font-family: var(--display); font-size: 20px; width: 44px; height: 42px;
+  border: 0; border-left: 2px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer;
+}
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--sun); }

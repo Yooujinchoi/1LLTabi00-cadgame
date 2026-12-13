@@ -95,45 +95,71 @@
             <button id="btnLogout" class="btn btn-small btn-ghost" type="button">로그아웃</button>
           </span>
         </div>
-        <label class="photo-pick">
-          <div id="myAvatar"></div>
-          <input type="file" id="avatarFile" accept="image/*" hidden>
-          <span class="photo-hint">사진 붙이기</span>
-        </label>
+        <!-- 내 정보: 작은 사진 + 닉네임 -->
+        <div class="me-row">
+          <label class="photo-pick mini" title="사진 바꾸기">
+            <div id="myAvatar"></div>
+            <input type="file" id="avatarFile" accept="image/*" hidden>
+            <span class="photo-hint">📷</span>
+          </label>
+          <label class="field me-name">
+            <span>닉네임</span>
+            <input id="nameInput" maxlength="12" placeholder="친구들이 알아볼 이름" autocomplete="off">
+          </label>
+        </div>
 
-        <label class="field">
-          <span>닉네임</span>
-          <input id="nameInput" maxlength="12" placeholder="친구들이 알아볼 이름" autocomplete="off">
-        </label>
+        <!-- 메뉴: 처음 -->
+        <div class="menu" data-menu="home">
+          <button class="menu-btn mb-friends" type="button" data-go="friends">
+            <span class="mb-ico" aria-hidden="true">👥</span>
+            <span class="mb-text"><b>친구랑 하기</b><small>방 만들기 · 코드로 들어가기</small></span>
+          </button>
+          <button class="menu-btn mb-bots" type="button" data-go="bots">
+            <span class="mb-ico" aria-hidden="true">🤖</span>
+            <span class="mb-text"><b>봇이랑 연습</b><small>혼자서 바로 한 판</small></span>
+          </button>
+          <button id="btnDex" class="menu-btn mb-dex" type="button">
+            <span class="mb-ico" aria-hidden="true">📖</span>
+            <span class="mb-text"><b>카드 도감</b><small>모든 카드 구경하기</small></span>
+          </button>
+          <button class="btn install-btn hidden" type="button" data-install>📲 앱으로 설치</button>
+        </div>
 
-        <div class="create-row">
-          <input id="myCodeInput" maxlength="4" placeholder="코드 직접 정하기" autocomplete="off" aria-label="내 방 코드 직접 정하기 (최대 4글자, 비워두면 자동)">
+        <!-- 메뉴: 친구랑 하기 -->
+        <div class="menu hidden" data-menu="friends">
+          <div class="menu-head"><button class="back-btn" type="button" data-go="home" aria-label="뒤로">←</button><h2>👥 친구랑 하기</h2></div>
           <button id="btnCreate" class="btn btn-sun btn-big">방 만들기</button>
+          <details class="custom-code">
+            <summary>코드 직접 정하기</summary>
+            <input id="myCodeInput" maxlength="4" placeholder="예: 울피드" autocomplete="off" aria-label="내 방 코드 직접 정하기 (최대 4글자, 비워두면 자동)">
+            <p class="field-hint">영어·숫자·한글 최대 4글자. 비워두면 자동으로 정해져요</p>
+          </details>
+          <div class="or"><span>또는 친구 방에 들어가기</span></div>
+          <div class="join">
+            <input id="codeInput" maxlength="4" placeholder="방 코드" autocomplete="off" aria-label="들어갈 방 코드 (최대 4글자)">
+            <button id="btnJoin" class="btn btn-sky">들어가기</button>
+          </div>
         </div>
-        <p class="field-hint">코드는 영어·숫자·한글 최대 4글자. 비워두면 자동으로 정해져요</p>
 
-        <div class="join">
-          <input id="codeInput" maxlength="4" placeholder="방 코드" autocomplete="off" aria-label="들어갈 방 코드 (최대 4글자)">
-          <button id="btnJoin" class="btn btn-sky">들어가기</button>
+        <!-- 메뉴: 봇이랑 연습 -->
+        <div class="menu hidden" data-menu="bots">
+          <div class="menu-head"><button class="back-btn" type="button" data-go="home" aria-label="뒤로">←</button><h2>🤖 봇이랑 연습</h2></div>
+          <div class="opt">
+            <span class="opt-label">봇 수</span>
+            <div class="seg" role="group" aria-label="봇 수">
+              <button type="button" data-bots="1">1</button>
+              <button type="button" data-bots="2">2</button>
+              <button type="button" data-bots="3">3</button>
+              <button type="button" data-bots="4">4</button>
+              <button type="button" data-bots="5">5</button>
+            </div>
+          </div>
+          <label class="opt">
+            <span class="opt-label">🐉 장로드레곤</span>
+            <select id="voidSelTitle" data-void aria-label="봇 연습 장로드레곤 시작 라운드"></select>
+          </label>
+          <button id="btnBot" class="btn btn-sky btn-big">연습 시작</button>
         </div>
-
-        <div class="join">
-          <select id="botCount" aria-label="봇 수">
-            <option value="1">봇 1명</option>
-            <option value="2">봇 2명</option>
-            <option value="3" selected>봇 3명</option>
-            <option value="4">봇 4명</option>
-            <option value="5">봇 5명</option>
-          </select>
-          <button id="btnBot" class="btn">봇이랑 연습</button>
-        </div>
-        <label class="void-field">
-          <span>🐉 장로드레곤</span>
-          <select id="voidSelTitle" data-void aria-label="봇 연습 장로드레곤 시작 라운드"></select>
-        </label>
-
-        <button id="btnDex" class="btn" type="button">📖 카드 도감</button>
-        <button class="btn install-btn hidden" type="button" data-install>📲 앱으로 설치</button>
 
         <details class="rules">
           <summary>어떻게 하는 게임이야?</summary>
@@ -145,7 +171,7 @@
             <li>공격받으면 방어 카드를 여러 장 겹쳐서 막을 수 있어요</li>
             <li>🌑 어둠 · 💧 물 같은 속성 공격은 같은 속성 카드나 🌈 전속성 방어 카드로만 막을 수 있어요</li>
             <li>행동하면 카드 1장 보충, 내 차례마다 MP +1</li>
-            <li>12라운드부터는 매 차례 체력이 깎여요</li>
+            <li>🐉 장로드레곤을 켜면 정한 라운드부터 매 차례 무작위로 피해를 입거나 회복해요</li>
           </ul>
         </details>
       </div>

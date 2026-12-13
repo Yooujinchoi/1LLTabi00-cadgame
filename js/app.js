@@ -148,6 +148,18 @@ function loadAvatar(file) {
     img.src = url;
   });
 }
+/* ---------- 처음 화면 메뉴 ---------- */
+// name: 'home'(메뉴 3개) | 'friends'(친구랑 하기) | 'bots'(봇이랑 연습)
+function showMenu(name) {
+  document.querySelectorAll('#title [data-menu]').forEach((m) => m.classList.toggle('hidden', m.dataset.menu !== name));
+  $('#title .rules').classList.toggle('hidden', name !== 'home');
+}
+function setBotCount(n) {
+  App.botCount = n;
+  store('uf_bots', String(n));
+  document.querySelectorAll('[data-bots]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.bots) === n)));
+}
+
 function renderMyAvatar() {
   $('#myAvatar').innerHTML = avatarHTML({ name: $('#nameInput').value || '?', avatar: App.avatar }, 'xl');
 }
@@ -479,6 +491,7 @@ function leave() {
   Object.assign(App, { mode: null, myId: null, code: null, lobby: [], started: false, game: null, view: null, sel: null });
   App.defSel.clear();
   if (peer) try { peer.destroy(); } catch (e) { /* ignore */ }
+  showMenu('home');
   show(App.account ? 'title' : 'auth');
 }
 
@@ -1727,7 +1740,16 @@ function init() {
     $(sel).addEventListener('input', (e) => { if (!e.isComposing) e.target.value = e.target.value.toUpperCase(); });
   });
   $('#myCodeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) hostCreate(); });
-  $('#btnBot').onclick = () => startBotGame(+$('#botCount').value);
+  // 처음 화면 메뉴 전환 + 봇 수 고르기 (마지막 선택 기억, 처음엔 3명)
+  document.querySelectorAll('[data-go]').forEach((b) => {
+    b.addEventListener('click', () => { Sfx.play('tap'); showMenu(b.dataset.go); });
+  });
+  const savedBots = Number(load('uf_bots'));
+  setBotCount(savedBots >= 1 && savedBots <= 5 ? savedBots : 3);
+  document.querySelectorAll('[data-bots]').forEach((b) => {
+    b.addEventListener('click', () => { Sfx.play('select'); setBotCount(Number(b.dataset.bots)); });
+  });
+  $('#btnBot').onclick = () => startBotGame(App.botCount);
   $('#btnAddBot').onclick = addBot;
   App.voidRound = loadVoid();
   document.querySelectorAll('[data-void]').forEach((s) => {
@@ -1773,7 +1795,10 @@ function init() {
   });
 
   const room = new URLSearchParams(location.search).get('room');
-  if (room) $('#codeInput').value = normCode(room).slice(0, 4);
+  if (room) {
+    $('#codeInput').value = normCode(room).slice(0, 4);
+    showMenu('friends'); // 초대 링크로 오면 바로 들어가기 화면
+  }
   initAccount();
 }
 
