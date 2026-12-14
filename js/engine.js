@@ -90,7 +90,7 @@
 
   // 무기처럼 쓰는 카드: 무기 + 공격력도 있는 방어 카드(롤대남 서호 등)
   function isWeaponLike(def) {
-    return def.type === 'weapon' || (def.type === 'armor' && (def.atk || 0) > 0);
+    return (def.type === 'weapon' && !def.boost) || (def.type === 'armor' && (def.atk || 0) > 0);
   }
   function needsTarget(def) {
     if (def.allTargets) return false; // 전체 공격 카드는 대상 안 고름
@@ -124,7 +124,10 @@
   function cardCost(def) {
     return def.type === 'magic' ? def.cost : 0;
   }
+  // 강화 카드(운석 등): 혼자는 못 쓰고 공격 카드에 붙여서 공격력을 더함
+  function isBoost(def) { return !!(def && def.boost); }
   function canUse(def, p, id) {
+    if (isBoost(def)) return false;
     if (def.type === 'armor' && !isWeaponLike(def)) return false;
     if (def.type === 'magic' && p.mp < cardCost(def, p, id)) return false;
     return true;
@@ -296,6 +299,21 @@
     if (!card) return '그 카드가 없어요';
     const def = CARDS[card.id];
     if (def.type === 'armor' && !isWeaponLike(def)) return '방어 카드는 공격받을 때만 쓸 수 있어요';
+    if (isBoost(def)) return `${def.name}은(는) 공격 카드를 고른 뒤 같이 올려서 써요`;
+    // 공격 카드에 같이 올린 강화 카드들 (운석 +10 등)
+    let bonus = 0;
+    const boosts = [];
+    if (a.boost != null) {
+      if (!Array.isArray(a.boost) || a.boost.length > RULES.maxHand) return '같이 쓸 카드가 이상해요';
+      if (a.boost.length && !isAttack(def)) return '강화 카드는 공격 카드에만 붙일 수 있어요';
+      for (const uid of a.boost) {
+        const bc = p.hand.find((c) => c.uid === uid);
+        if (!bc || bc.uid === card.uid || boosts.includes(bc)) return '그 카드가 없어요';
+        if (!isBoost(CARDS[bc.id])) return '공격에 같이 올릴 수 있는 건 강화 카드(운석 등)뿐이에요';
+        boosts.push(bc);
+        bonus += CARDS[bc.id].boost;
+      }
+    }
     const cost = cardCost(def, p, card.id);
     if (p.mp < cost) return `MP가 부족해요 (필요: ${cost})`;
 
@@ -309,6 +327,7 @@
     }
 
     removeCard(s, p, card.uid);
+    boosts.forEach((bc) => removeCard(s, p, bc.uid));
     if (def.type === 'magic') {
       p.mp -= cost;
       if (def.once) {
@@ -319,39 +338,41 @@
         purgeLearned(s, p); // 같은 스킬 카드가 손에 더 있으면 버리고 새로 뽑음
       }
     }
-    effect(s, p, def, card.id, target, false);
+    effect(s, p, def, card.id, target, false, bonus, boosts.map((bc) => bc.id));
     continueOrFinish(s);
     return null;
   }
 
   // 카드/스킬의 실제 효과
-  function effect(s, p, def, cardId, target, skill) {
+  function effect(s, p, def, cardId, target, skill, bonus = 0, boostIds = []) {
     const base = { p: p.id, card: cardId, to: target ? target.id : undefined };
     if (skill) base.skill = true;
+    if (bonus) base.boost = boostIds; // 기록에 운석 등 같이 쓴 카드 표시
+    const atk = (def.atk || 0) + bonus;
 
     if (def.allTargets) {
       // 전체 공격: 다른 사람마다 따로 확률(chance)을 굴려서 맞은 사람만 공격받음
-      log(s, { k: 'attackAll', ...base, v: def.atk });
+      log(s, { k: 'attackAll', ...base, v: atk });
       const chance = def.chance == null ? 1 : def.chance;
       s.players.forEach((o) => {
         if (!o.alive || o.id === p.id) return;
         if (Math.random() < chance) {
-          s.pending.push({ from: p.id, to: o.id, atk: def.atk, card: cardId, element: def.element || null });
+          s.pending.push({ from: p.id, to: o.id, atk, boost: bonus || undefined, card: cardId, element: def.element || null });
         } else {
           log(s, { k: 'miss', p: o.id, from: p.id, card: cardId });
         }
       });
     } else if (isWeaponLike(def) || def.effect === 'attack' || def.effect === 'drain') {
-      log(s, { k: 'attack', ...base, v: def.atk });
+      log(s, { k: 'attack', ...base, v: atk });
       s.pending.push({
-        from: p.id, to: target.id, atk: def.atk, card: cardId,
+        from: p.id, to: target.id, atk, boost: bonus || undefined, card: cardId,
         unblockable: !!def.unblockable, drain: def.effect === 'drain',
         element: def.element || null,
       });
     } else if (def.effect === 'all') {
-      log(s, { k: 'attackAll', ...base, v: def.atk });
+      log(s, { k: 'attackAll', ...base, v: atk });
       s.players.forEach((o) => {
-        if (o.alive && o.id !== p.id) s.pending.push({ from: p.id, to: o.id, atk: def.atk, card: cardId, element: def.element || null });
+        if (o.alive && o.id !== p.id) s.pending.push({ from: p.id, to: o.id, atk, boost: bonus || undefined, card: cardId, element: def.element || null });
       });
     } else if (def.heal) {
       const r = target || p; // 아이템은 다른 사람에게 줄 수도 있음
@@ -490,7 +511,13 @@
     if (attacks.length) {
       const x = best(attacks, (y) => y.d.atk * (y.d.effect === 'all' ? opps.length : 1) + Math.random() * 4);
       const allHit = x.d.effect === 'all' || x.d.allTargets;
-      return play(x, allHit ? null : pickTarget(x.d.atk));
+      // 운석 같은 강화 카드가 있으면 손패 카드 공격에 대부분 같이 올림
+      const boosts = x.c ? p.hand.filter((c) => isBoost(CARDS[c.id])) : [];
+      const useBoost = boosts.length && Math.random() < 0.7 ? boosts : [];
+      const bonus = useBoost.reduce((t, c) => t + CARDS[c.id].boost, 0);
+      const a = play(x, allHit ? null : pickTarget(x.d.atk + bonus));
+      if (useBoost.length) a.boost = useBoost.map((c) => c.uid);
+      return a;
     }
 
     const tricks = usable.filter((x) => x.d.effect === 'steal' || x.d.effect === 'discard');
@@ -535,6 +562,6 @@
 
   global.Engine = {
     RULES, create, apply, voidOn, view, actorId, botAction,
-    needsTarget, canGive, isAttack, canUse, cardCost, isDefense, blockError, addLog: log,
+    needsTarget, canGive, isAttack, isBoost, canUse, cardCost, isDefense, blockError, addLog: log,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

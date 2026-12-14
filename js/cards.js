@@ -47,6 +47,10 @@ window.CARDS = {
     type: 'weapon', name: '무한의 대검', icon: '⚔️', img: 'cards/infinity.png', atk: 30, count: 1,
     info: '번개를 두른 전설의 대검. 상대 하나를 공격 30으로 내리쳐요. 막지 못하면 한 방에 쓰러질 수도 있어요. 덱에 단 1장.',
   },
+  meteor: {
+    type: 'weapon', name: '운석', icon: '☄️', img: 'cards/meteor.png', boost: 10, count: 4,
+    info: '푸른 결정이 박힌 운석. 혼자는 못 쓰고, 공격 카드를 고른 뒤 같이 올리면 공격력이 10 늘어나요. 여러 장 겹칠 수도 있어요.',
+  },
 
   // 🛡️ 방어 — 공격받을 때 여러 장 겹쳐서 사용
   daegal: {

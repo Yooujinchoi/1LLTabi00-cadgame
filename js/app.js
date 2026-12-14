@@ -42,6 +42,7 @@ const App = {
   view: null,          // 내 화면에 그릴 상태
   sel: null,           // 선택한 카드 uid
   defSel: new Set(),   // 방어로 고른 카드들
+  boostSel: new Set(), // 공격 카드에 같이 올린 강화 카드(운석)들
   botTimer: null,
   lastSeq: -1,
   lastLogCount: null,  // 연출을 이미 재생한 기록 수
@@ -178,6 +179,7 @@ function cleanNum(n) { return typeof n === 'string' && /^[0-9]{6}$/.test(n) ? n 
 /* ---------- 공통: 행동 보내기 ---------- */
 function sendAction(a) {
   App.sel = null;
+  App.boostSel.clear();
   App.defSel.clear();
   if (App.mode === 'client') send(App.hostConn, { t: 'action', action: a });
   else hostHandleAction(App.myId, a);
@@ -555,7 +557,14 @@ function ctx() {
   };
 }
 
+// 지금 고른 카드가 강화 카드(운석)를 붙일 수 있는 공격 카드면 그 카드 (스킬엔 못 붙임)
+function boostBase(x) {
+  if (!x.myTurn || !App.sel || App.sel.startsWith('sk:')) return null;
+  const c = x.me.hand.find((h) => h.uid === App.sel);
+  return c && Engine.isAttack(CARDS[c.id]) ? c : null;
+}
 function cardUsable(c, d, x) {
+  if (x.myTurn && Engine.isBoost(d)) return !!boostBase(x);
   if (x.myTurn) return Engine.canUse(d, x.me, c.id);
   if (x.myDefend) return !Engine.blockError(d, x.atk);
   return false;
@@ -580,6 +589,7 @@ function elLabel(key) {
 
 // 카드 가운데 큰 숫자 + 작은 설명
 function cardStat(d) {
+  if (d.boost) return ['+' + d.boost, '공격 강화'];
   if (d.type === 'weapon') return [d.atk, '공격'];
   if (d.type === 'armor') return d.special === 'evade' ? ['회피', ''] : d.special === 'reflect' ? ['반사', ''] : [d.def, '방어'];
   if (d.type === 'item') {
@@ -669,6 +679,11 @@ function nameOf(v, id) {
 }
 
 /* ---------- 전투 기록: 차례별로 묶어서 최신이 위 ---------- */
+// 공격에 같이 올린 강화 카드(운석 등) 꼬리표
+function boostNote(e) {
+  if (!Array.isArray(e.boost) || !e.boost.length) return '';
+  return ' ' + e.boost.filter((id) => CARDS[id]).map((id) => `<span class="chip t-weapon">+ ${ico(CARDS[id])} ${esc(CARDS[id].name)}</span>`).join(' ');
+}
 function logLine(e, v) {
   const N = (id) => `<b class="who${id === App.myId ? ' me' : ''}">${nameOf(v, id)}</b>`;
   const C = (id, n) => {
@@ -684,8 +699,8 @@ function logLine(e, v) {
   switch (e.k) {
     case 'start': return line('전투 시작!', 'big');
     case 'learn': return line(`📖 ${C(e.card)} 스킬 배움`, 'sub');
-    case 'attack': return line(`<span>${N(e.to)}에게</span> ${C(e.card, e.v)}`);
-    case 'attackAll': return line(`모두에게 ${C(e.card, e.v)}`);
+    case 'attack': return line(`<span>${N(e.to)}에게</span> ${C(e.card, e.v)}${boostNote(e)}`);
+    case 'attackAll': return line(`모두에게 ${C(e.card, e.v)}${boostNote(e)}`);
     case 'miss': return line(`${N(e.p)} <span class="pill def">빗나감</span>`, 'sub');
     case 'hit': return line(`${N(e.p)} <span class="pill dmg">-${e.v}</span> ${used(e.cards, e.def)}`, 'sub');
     case 'block': return line(`${N(e.p)} <span class="pill def">다 막음</span> ${used(e.cards, e.def)}`, 'sub');
@@ -779,12 +794,15 @@ function renderGame() {
   if (v.seq !== App.lastSeq) {
     App.sel = null;
     App.defSel.clear();
+    App.boostSel.clear();
     App.lastSeq = v.seq;
   }
   // App.sel: 고른 카드 uid, 또는 스킬이면 'sk:스킬id'
   const selSkill = App.sel && App.sel.startsWith('sk:') && me && (me.skills || []).includes(App.sel.slice(3)) ? App.sel.slice(3) : null;
   const selCard = !selSkill && App.sel && me ? me.hand.find((c) => c.uid === App.sel) : null;
   if (!selCard && !selSkill) App.sel = null;
+  if (!boostBase(x)) App.boostSel.clear();
+  else App.boostSel.forEach((uid) => { if (!me.hand.some((h) => h.uid === uid)) App.boostSel.delete(uid); });
   const selDef = selCard ? CARDS[selCard.id] : selSkill ? CARDS[selSkill] : null;
   const targeting = x.myTurn && selDef && Engine.needsTarget(selDef);
   // 회복 아이템: '나에게 사용' 버튼 = 나, 위에서 사람을 누르면 그 사람에게
@@ -818,20 +836,28 @@ function renderGame() {
       return t + (c ? CARDS[c.id].def || 0 : 0);
     }, 0);
     mood = 'alert';
-    prompt = `${nameOf(v, a.from)}의 ${ico(d)} ${esc(d.name)} 공격! 공격력 ${a.atk}` +
+    prompt = `${nameOf(v, a.from)}의 ${ico(d)} ${esc(d.name)} 공격! 공격력 ${a.atk}${a.boost ? ` (☄️ 운석 +${a.boost})` : ''}` +
       `<span class="sub">${a.element ? `${elLabel(a.element)} 속성이라 ${ELEMENTS[a.element].name} 속성 카드로만 막을 수 있어요. ` : ''}${a.unblockable ? '일반 방어로는 못 막아요. ' : ''}` +
       (sum ? `방어 ${sum}, 받을 피해 ${Math.max(0, a.atk - sum)}` : '막을 카드를 골라요') + '</span>';
     acts = (App.defSel.size ? '<button data-act="defend" class="btn btn-sky">이걸로 막기</button>' : '') +
       '<button data-act="take" class="btn btn-pink">그냥 맞기</button>';
   } else if (v.phase === 'defend') {
     const a = x.atk;
-    prompt = `${nameOf(v, a.from)} → ${nameOf(v, a.to)} ${ico(CARDS[a.card])} 공격력 ${a.atk}<span class="sub">${nameOf(v, a.to)}이(가) 막을 카드를 고르는 중</span>`;
+    prompt = `${nameOf(v, a.from)} → ${nameOf(v, a.to)} ${ico(CARDS[a.card])} 공격력 ${a.atk}${a.boost ? ` (☄️ 운석 +${a.boost})` : ''}<span class="sub">${nameOf(v, a.to)}이(가) 막을 카드를 고르는 중</span>`;
   } else if (x.myTurn) {
     mood = 'mine';
     const tag = selSkill ? ` <small class="sk-tag">스킬 · MP ${selDef.cost}</small>` : '';
-    if (targeting) prompt = `${ico(selDef)} ${esc(selDef.name)}${tag}<span class="sub">누구에게 쓸지 위에서 골라요</span>`;
+    // 공격 카드 + 올린 운석: "롱소드 3 + ☄️ 운석 10 = 공격 13"
+    const boostCards = [...App.boostSel].map((uid) => me.hand.find((h) => h.uid === uid)).filter(Boolean);
+    const bonus = boostCards.reduce((t, c) => t + CARDS[c.id].boost, 0);
+    const boostTxt = bonus
+      ? ` <small class="sk-tag">${selDef.atk} + ${boostCards.map((c) => `${ico(CARDS[c.id])} ${esc(CARDS[c.id].name)}`).join(' + ')} ${bonus} = 공격 ${selDef.atk + bonus}</small>`
+      : '';
+    const hasBoost = !!boostBase(x) && me.hand.some((h) => Engine.isBoost(CARDS[h.id]));
+    const boostHint = hasBoost && !bonus ? ' (운석을 누르면 같이 올려서 공격력이 세져요)' : '';
+    if (targeting) prompt = `${ico(selDef)} ${esc(selDef.name)}${tag}${boostTxt}<span class="sub">누구에게 쓸지 위에서 골라요${boostHint}</span>`;
     else if (giving) prompt = `${ico(selDef)} ${esc(selDef.name)}<span class="sub">나에게 쓰거나, 위에서 사람을 눌러서 그 사람에게 줘요</span>`;
-    else if (selDef) prompt = `${ico(selDef)} ${esc(selDef.name)}${tag}<span class="sub">사용할까요?</span>`;
+    else if (selDef) prompt = `${ico(selDef)} ${esc(selDef.name)}${tag}${boostTxt}<span class="sub">사용할까요?${boostHint}</span>`;
     else prompt = '내 차례!<span class="sub">카드나 스킬을 고르거나, 기도해서 카드를 받아요</span>';
     if (selDef && !targeting) acts += `<button data-act="use" class="btn btn-sun">${giving ? '나에게 사용' : '사용하기'}</button>`;
     if (selDef) acts += '<button data-act="cancel" class="btn">취소</button>';
@@ -862,7 +888,7 @@ function renderGame() {
   $('#hand').innerHTML = hand.length
     ? hand.map((c) => {
       const d = CARDS[c.id];
-      return cardHTML(c, d, cardUsable(c, d, x), App.sel === c.uid || App.defSel.has(c.uid), Engine.cardCost(d, me, c.id));
+      return cardHTML(c, d, cardUsable(c, d, x), App.sel === c.uid || App.defSel.has(c.uid) || App.boostSel.has(c.uid), Engine.cardCost(d, me, c.id));
     }).join('')
     : `<div class="empty-hand">${me && me.alive ? '손에 카드가 없어요. 기도해서 받아요' : ''}</div>`;
 
@@ -1477,13 +1503,23 @@ function onCardClick(uid) {
   const c = x.me.hand.find((h) => h.uid === uid);
   if (!c) return;
   const d = CARDS[c.id];
+  // 강화 카드(운석): 고른 공격 카드에 같이 올리거나 내림
+  if (x.myTurn && Engine.isBoost(d)) {
+    if (!boostBase(x)) return toast(`${d.name}은(는) 공격 카드를 먼저 고른 뒤 같이 올려요`);
+    App.boostSel.has(uid) ? App.boostSel.delete(uid) : App.boostSel.add(uid);
+    Sfx.play('select');
+    return renderGame();
+  }
   if (!cardUsable(c, d, x)) {
     if (x.myDefend) toast(Engine.blockError(d, x.atk));
     else if (x.myTurn && d.type === 'armor') toast('방어 카드는 공격받을 때 써요');
     else if (x.myTurn && d.type === 'magic') toast(`MP가 부족해요 (필요: ${Engine.cardCost(d, x.me, c.id)})`);
     return;
   }
-  if (x.myTurn) App.sel = App.sel === uid ? null : uid;
+  if (x.myTurn) {
+    App.sel = App.sel === uid ? null : uid;
+    App.boostSel.clear(); // 다른 카드를 고르면 올려 둔 운석은 내려놓음
+  }
   else if (x.myDefend) App.defSel.has(uid) ? App.defSel.delete(uid) : App.defSel.add(uid);
   Sfx.play('select');
   renderGame();
@@ -1504,7 +1540,7 @@ function onSkillClick(id) {
 function useSelected(target) {
   if (!App.sel) return;
   if (App.sel.startsWith('sk:')) sendAction({ type: 'skill', id: App.sel.slice(3), target });
-  else sendAction({ type: 'play', uid: App.sel, target });
+  else sendAction({ type: 'play', uid: App.sel, target, boost: App.boostSel.size ? [...App.boostSel] : undefined });
 }
 
 function onAct(act) {
@@ -1512,7 +1548,7 @@ function onAct(act) {
   switch (act) {
     case 'pray': return sendAction({ type: 'pray' });
     case 'use': return useSelected();
-    case 'cancel': App.sel = null; return renderGame();
+    case 'cancel': App.sel = null; App.boostSel.clear(); return renderGame();
     case 'defend': return sendAction({ type: 'defend', uids: [...App.defSel] });
     case 'take': return sendAction({ type: 'defend', uids: [] });
     case 'again': return App.mode === 'local' ? startGame() : backToLobby();
