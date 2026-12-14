@@ -16,7 +16,8 @@
   --line: 3px solid var(--ink);
   --pop: 4px 4px 0 var(--ink);
   --pop-big: 7px 7px 0 var(--ink);
-  --display: "Black Han Sans", "Jua", system-ui, sans-serif;
+  --display: "Do Hyeon", "Jua", system-ui, sans-serif; /* 버튼·제목: 작아도 글자가 안 뭉개짐 */
+  --hero: "Black Han Sans", "Do Hyeon", system-ui, sans-serif; /* 아주 큰 글자 전용 (작으면 획이 뭉쳐 깨져 보임) */
   --body: "Jua", system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
 
@@ -170,7 +171,7 @@ input::placeholder { color: #8f8aa6; }
 /* ---------- 타이틀 ---------- */
 .title-wrap { width: 100%; max-width: 380px; display: flex; flex-direction: column; align-items: center; }
 .logo {
-  font-family: var(--display);
+  font-family: var(--hero);
   font-weight: 400;
   line-height: .9;
   display: flex; flex-direction: column; align-items: center;
@@ -220,7 +221,7 @@ input::placeholder { color: #8f8aa6; }
   transform: rotate(-3deg);
 }
 .code-label { font-size: 14px; }
-.code { font-family: var(--display); font-size: 58px; letter-spacing: 10px; line-height: 1; margin-right: -10px; }
+.code { font-family: var(--hero); font-size: 58px; letter-spacing: 10px; line-height: 1; margin-right: -10px; }
 .panel-title { font-family: var(--display); font-weight: 400; font-size: 24px; }
 #playerCount { font-family: var(--body); font-size: 16px; color: #6c6788; }
 #playerList { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 16px 10px; padding: 8px 2px; }
@@ -499,7 +500,7 @@ input::placeholder { color: #8f8aa6; }
 .bubble.alert { background: var(--pink); color: var(--paper); }
 .bubble.mine { background: var(--sun); }
 .bubble .sub { font-size: 14px; opacity: .85; display: block; }
-.bubble .big { font-family: var(--display); font-size: 40px; display: block; line-height: 1.1; }
+.bubble .big { font-family: var(--hero); font-size: 40px; display: block; line-height: 1.1; }
 
 /* 전투 기록 */
 #log {
