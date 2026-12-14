@@ -9,9 +9,9 @@
 
   const RULES = {
     startHp: 30,
-    maxHp: 50,
+    // 체력·MP는 상한선 없음 (v1.28.0부터). 막대는 startHp / mpBar 만큼이면 꽉 차 보이고, 숫자는 계속 올라감
     startMp: 20,
-    maxMp: 30,
+    mpBar: 30,
     startHand: 6,
     // 장로드레곤: 방장이 정한 라운드부터, 차례가 시작될 때 voidChance 확률로 무작위 피해 또는 회복
     // 장로드레곤: 방장이 정한 라운드부터 매 차례 시작할 때 무작위로 피해 또는 회복
@@ -205,7 +205,7 @@
 
   function heal(s, p, amount) {
     const before = p.hp;
-    p.hp = Math.min(RULES.maxHp, p.hp + amount);
+    p.hp += amount;
     const v = p.hp - before;
     if (v > 0) s.fx.push({ pid: p.id, kind: 'heal', v });
     return v;
@@ -249,7 +249,7 @@
     s.turn = i;
     s.phase = 'action';
     const p = s.players[i];
-    p.mp = Math.min(RULES.maxMp, p.mp + 1);
+    p.mp += 1;
     log(s, { k: 'turn', p: p.id, round: s.round });
 
     voidTick(s, p);
@@ -381,13 +381,13 @@
       // 체력과 MP를 같이 채우는 아이템 (만년 수프 등)
       if (def.mp) {
         const before = r.mp;
-        r.mp = Math.min(RULES.maxMp, r.mp + def.mp);
+        r.mp += def.mp;
         log(s, { k: 'mp', ...base, v: r.mp - before });
       }
     } else if (def.mp) {
       const r = target || p;
       const before = r.mp;
-      r.mp = Math.min(RULES.maxMp, r.mp + def.mp);
+      r.mp += def.mp;
       log(s, { k: 'mp', ...base, v: r.mp - before });
     } else if (def.effect === 'steal') {
       // 상대 손패에서 무작위로 steal장(기본 1장) 뺏기. 내 손패 최대치까지만
@@ -526,7 +526,7 @@
       if (rich.length) return play(tricks[0], mark(pickFair(rich)));
     }
 
-    if (heals.length && p.hp <= RULES.maxHp - 15) return play(best(heals, (x) => -x.d.heal));
+    if (heals.length && p.hp <= RULES.startHp + 5) return play(best(heals, (x) => -x.d.heal));
     return { type: 'pray' };
   }
 

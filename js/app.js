@@ -654,7 +654,7 @@ function seatHTML(p, x, targeting, extra = '') {
   // 봇이 행동할 차례면 "생각 중…" (막는 중이면 막을 차례, 아니면 자기 차례일 때)
   const thinking = p.isBot && p.alive && v.phase !== 'over' && (x.atk ? isDef : isTurn);
   const hpPct = Math.min(100, (p.hp / Engine.RULES.startHp) * 100);
-  const mpPct = Math.min(100, (p.mp / Engine.RULES.maxMp) * 100);
+  const mpPct = Math.min(100, (p.mp / Engine.RULES.mpBar) * 100);
   const name = p.id === App.myId ? `${esc(p.name)} (나)` : esc(p.name);
   const skills = (p.skills || []).filter((id) => CARDS[id]);
   const body = `
