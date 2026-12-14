@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Jua&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=1.25.2">
+  <link rel="stylesheet" href="css/style.css?v=1.26.0">
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
@@ -171,7 +171,7 @@
             <li>공격받으면 방어 카드를 여러 장 겹쳐서 막을 수 있어요</li>
             <li>🌑 어둠 · 💧 물 같은 속성 공격은 같은 속성 카드나 🌈 전속성 방어 카드로만 막을 수 있어요</li>
             <li>행동하면 카드 1장 보충, 내 차례마다 MP +1</li>
-            <li>🐉 장로드레곤을 켜면 정한 라운드부터 매 차례 무작위로 피해를 입거나 회복해요</li>
+            <li>🐉 장로드레곤을 켜면 정한 라운드부터 가끔(차례마다 30% 확률) 나타나 무작위로 피해를 주거나 회복시켜요</li>
           </ul>
         </details>
       </div>
@@ -195,7 +195,7 @@
           <span>🐉 장로드레곤</span>
           <select id="voidSel" data-void aria-label="장로드레곤 시작 라운드"></select>
         </label>
-        <p class="field-hint void-hint">장로드레곤: 정한 라운드부터 매 차례 시작할 때 무작위로 5·10·15·30 피해 또는 회복 (방어 불가)</p>
+        <p class="field-hint void-hint">장로드레곤: 정한 라운드부터 차례가 시작될 때 30% 확률로 나타나 5·10·15·30 피해 또는 회복 (방어 불가)</p>
         <div id="hostCtrls" class="host-ctrls">
           <button id="btnAddBot" class="btn">봇 추가</button>
           <button id="btnStart" class="btn btn-sun">게임 시작</button>
@@ -298,12 +298,12 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="js/version.js?v=1.25.2"></script>
-  <script src="js/firebase-config.js?v=1.25.2"></script>
-  <script src="js/account.js?v=1.25.2"></script>
-  <script src="js/sound.js?v=1.25.2"></script>
-  <script src="js/cards.js?v=1.25.2"></script>
-  <script src="js/engine.js?v=1.25.2"></script>
-  <script src="js/app.js?v=1.25.2"></script>
+  <script src="js/version.js?v=1.26.0"></script>
+  <script src="js/firebase-config.js?v=1.26.0"></script>
+  <script src="js/account.js?v=1.26.0"></script>
+  <script src="js/sound.js?v=1.26.0"></script>
+  <script src="js/cards.js?v=1.26.0"></script>
+  <script src="js/engine.js?v=1.26.0"></script>
+  <script src="js/app.js?v=1.26.0"></script>
 </body>
 </html>

@@ -13,10 +13,11 @@
     startMp: 20,
     maxMp: 30,
     startHand: 6,
-    maxHand: 10,
+    // 장로드레곤: 방장이 정한 라운드부터, 차례가 시작될 때 voidChance 확률로 무작위 피해 또는 회복
     // 장로드레곤: 방장이 정한 라운드부터 매 차례 시작할 때 무작위로 피해 또는 회복
     voidRounds: [null, 1, 25, 50, 75, 100], // null = 장로드레곤 없음, 1 = 처음부터
     voidAmounts: [5, 10, 15, 30],
+    voidChance: 0.3, // 켜진 뒤 매 차례 시작할 때 이 확률로만 장로드레곤이 나타남
   };
 
   function shuffle(a) {
@@ -163,6 +164,7 @@
   }
   function voidTick(s, p) {
     if (!voidOn(s) || s.phase === 'over') return;
+    if (Math.random() >= RULES.voidChance) return; // 매번이 아니라 가끔
     const a = RULES.voidAmounts;
     const amount = a[(Math.random() * a.length) | 0];
     if (Math.random() < 0.5) {
